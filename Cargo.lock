@@ -2848,6 +2848,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rag-eval"
+version = "0.1.0"
+dependencies = [
+ "rag-core",
+ "rag-retrieval",
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "rag-ingest"
 version = "0.1.0"
 dependencies = [
@@ -2874,6 +2887,7 @@ version = "0.1.0"
 dependencies = [
  "qdrant-client",
  "rag-core",
+ "rag-embed",
  "serde_json",
  "tantivy",
  "tempfile",
@@ -2890,8 +2904,10 @@ dependencies = [
  "clap",
  "rag-core",
  "rag-embed",
+ "rag-eval",
  "rag-ingest",
  "rag-retrieval",
+ "serde_json",
  "tokio",
  "tracing",
 ]
