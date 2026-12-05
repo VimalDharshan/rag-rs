@@ -1,9 +1,14 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rag_core::{Settings, telemetry};
-use rag_embed::{Embedder, FastEmbedder, HashEmbedder};
+use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
+use rag_eval::report::format_utc;
+use rag_eval::{Environment, Report, golden};
 use rag_ingest::{Chunker, IngestOptions, Ingestor, Manifest};
-use rag_retrieval::{KeywordWriter, QdrantStore, TantivyWriter, VectorWriter};
+use rag_retrieval::{
+    KeywordWriter, Mode, QdrantStore, Retriever, RetrieverConfig, TantivySearcher, TantivyWriter,
+    VectorWriter,
+};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -35,6 +40,26 @@ enum Command {
     },
     /// Show what the manifest and both indexes contain.
     Status,
+    /// Search the index as a user with the given groups and print the hits.
+    Search {
+        query: String,
+        /// vector, bm25, hybrid or hybrid+rerank.
+        #[arg(long, default_value = "hybrid+rerank")]
+        mode: Mode,
+        /// Groups the search runs as. Repeatable.
+        #[arg(long = "group", default_value = "public")]
+        groups: Vec<String>,
+        #[arg(long, default_value_t = 5)]
+        top_k: usize,
+    },
+    /// Run the golden questions through every retrieval mode and write a report.
+    Eval {
+        #[arg(long, default_value = "eval/golden_questions.jsonl")]
+        golden: PathBuf,
+        /// Markdown report path; a JSON copy is written next to it.
+        #[arg(long, default_value = "eval/report.md")]
+        out: PathBuf,
+    },
 }
 
 #[tokio::main]
@@ -50,6 +75,13 @@ async fn main() -> Result<()> {
             reset,
         } => ingest(&settings, &path, acl_groups, force, prune, reset).await,
         Command::Status => status(&settings).await,
+        Command::Search {
+            query,
+            mode,
+            groups,
+            top_k,
+        } => search(&settings, &query, mode, groups, top_k).await,
+        Command::Eval { golden, out } => eval(&settings, &golden, &out).await,
     }
 }
 
@@ -77,7 +109,17 @@ async fn ingest(
 ) -> Result<()> {
     let embedder = build_embedder(settings).await?;
     let vector = QdrantStore::connect(&settings.qdrant_url, &settings.qdrant_collection)?;
-    let mut keyword = TantivyWriter::open(&settings.data_dir.join("tantivy"))?;
+    let tantivy_dir = settings.data_dir.join("tantivy");
+    if reset {
+        // Remove the directory instead of opening it, so a reset also recovers from an index
+        // written with an older, incompatible schema.
+        match std::fs::remove_dir_all(&tantivy_dir) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e).context("removing keyword index"),
+        }
+    }
+    let keyword = TantivyWriter::open(&tantivy_dir)?;
     let manifest_path = Manifest::path_in(&settings.data_dir);
 
     if reset {
@@ -86,8 +128,6 @@ async fn ingest(
         if let Err(e) = vector.reset().await {
             tracing::debug!(error = %e, "no collection to drop");
         }
-        keyword.clear()?;
-        keyword.commit()?;
         match std::fs::remove_file(&manifest_path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -152,5 +192,143 @@ async fn status(settings: &Settings) -> Result<()> {
         Ok(n) => println!("points in qdrant:      {n}"),
         Err(e) => println!("points in qdrant:      unavailable ({e})"),
     }
+    Ok(())
+}
+
+type CliRetriever = Retriever<QdrantStore, TantivySearcher>;
+
+/// Builds a retriever over the existing indexes. Returns the reranker's id if one is loaded.
+async fn build_retriever(settings: &Settings) -> Result<(CliRetriever, Option<String>)> {
+    let embedder = build_embedder(settings).await?;
+    let vector = QdrantStore::connect(&settings.qdrant_url, &settings.qdrant_collection)?;
+    let tantivy_dir = settings.data_dir.join("tantivy");
+    if !tantivy_dir.join("meta.json").exists() {
+        bail!(
+            "no keyword index at {}; run `rag-rs ingest` first",
+            tantivy_dir.display()
+        );
+    }
+    let keyword = TantivySearcher::open(&tantivy_dir)?;
+
+    let reranker: Option<Arc<dyn Reranker>> = if settings.rerank_model.eq_ignore_ascii_case("none")
+    {
+        None
+    } else {
+        let name = settings.rerank_model.clone();
+        let cache = settings.data_dir.join("models");
+        let r = tokio::task::spawn_blocking(move || FastReranker::new(&name, cache))
+            .await?
+            .with_context(|| format!("loading reranker `{}`", settings.rerank_model))?;
+        Some(Arc::new(r))
+    };
+    let reranker_id = reranker.as_ref().map(|r| r.model_id().to_owned());
+    let retriever = Retriever {
+        embedder,
+        vector,
+        keyword: Arc::new(keyword),
+        reranker,
+        config: RetrieverConfig::default(),
+    };
+    Ok((retriever, reranker_id))
+}
+
+async fn search(
+    settings: &Settings,
+    query: &str,
+    mode: Mode,
+    groups: Vec<String>,
+    top_k: usize,
+) -> Result<()> {
+    let (retriever, _) = build_retriever(settings).await?;
+    let q = rag_core::Query {
+        text: query.to_owned(),
+        top_k,
+        principal: rag_core::Principal {
+            id: "cli".into(),
+            groups,
+        },
+    };
+    let hits = retriever.search(&q, mode).await?;
+    if hits.is_empty() {
+        println!("no results visible to groups {:?}", q.principal.groups);
+    }
+    for (i, h) in hits.iter().enumerate() {
+        let snippet: String = h.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let snippet: String = snippet.chars().take(160).collect();
+        println!(
+            "{}. [{:.4}] {} {}\n   {}",
+            i + 1,
+            h.score,
+            h.source,
+            h.section
+                .as_deref()
+                .map(|s| format!("({s})"))
+                .unwrap_or_default(),
+            snippet
+        );
+    }
+    Ok(())
+}
+
+async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()> {
+    let questions = golden::load(golden_path)?;
+    if questions.is_empty() {
+        bail!("{} contains no questions", golden_path.display());
+    }
+    let (retriever, reranker_id) = build_retriever(settings).await?;
+    let mut runs = Vec::new();
+    for mode in Mode::ALL {
+        if mode == Mode::HybridRerank && reranker_id.is_none() {
+            eprintln!("skipping hybrid+rerank: no reranker configured");
+            continue;
+        }
+        eprintln!("running {} over {} questions", mode.name(), questions.len());
+        let outcomes = rag_eval::run_mode(&retriever, mode, &questions).await?;
+        runs.push((mode.name().to_owned(), outcomes));
+    }
+
+    let manifest = Manifest::load(&Manifest::path_in(&settings.data_dir))?;
+    let unit = match settings.chunk_unit {
+        rag_core::ChunkUnit::Tokens => "tokens",
+        rag_core::ChunkUnit::Chars => "chars",
+    };
+    let cfg = retriever.config;
+    let environment = Environment {
+        date_utc: format_utc(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs(),
+        ),
+        os: std::env::consts::OS.to_owned(),
+        arch: std::env::consts::ARCH.to_owned(),
+        cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_else(|_| "unknown".into()),
+        logical_cores: std::thread::available_parallelism().map_or(0, usize::from),
+        embed_model: retriever.embedder.model_id().to_owned(),
+        rerank_model: reranker_id,
+        chunking: format!("{unit}:{}:{}", settings.chunk_size, settings.chunk_overlap),
+        candidates: cfg.candidates,
+        rerank_top: cfg.rerank_top,
+        rrf_k: cfg.rrf_k,
+        documents: manifest.docs.len(),
+        chunks: manifest.total_chunks(),
+        questions: questions.len(),
+        rag_rs_version: env!("CARGO_PKG_VERSION").to_owned(),
+    };
+    let report = Report::new(environment, runs);
+    let markdown = report.to_markdown();
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(out, &markdown).with_context(|| format!("writing {}", out.display()))?;
+    std::fs::write(
+        out.with_extension("json"),
+        serde_json::to_vec_pretty(&report)?,
+    )?;
+    println!("{markdown}");
+    println!(
+        "wrote {} and {}",
+        out.display(),
+        out.with_extension("json").display()
+    );
     Ok(())
 }
