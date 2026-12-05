@@ -1,0 +1,20 @@
+# 0002: A file manifest tracks what is indexed
+
+Status: accepted for phase 1; revisit when Postgres is introduced
+
+## Decision
+`data/manifest.json` maps each source to a fingerprint (file hash, ACL groups, chunk settings,
+embedding model). Ingest skips a document when its fingerprint matches. The manifest is written
+last, after both indexes are updated.
+
+## Why
+- Incremental re-indexing needs no database in phase 1.
+- Because the manifest is written last and writes to the indexes are idempotent (delete by
+  document id, then insert), a crash mid-run is repaired by running ingest again.
+- Before skipping anything, ingest compares the manifest's chunk count with Qdrant and tantivy,
+  and re-indexes everything on a mismatch, so a wiped index is not mistaken for "up to date".
+
+## Trade-offs
+- One corpus root per data directory; two ingest processes cannot run concurrently.
+- Lineage and ACL administration will want a real database later (Postgres is already in
+  the compose file).
