@@ -97,6 +97,20 @@ pub struct Settings {
     pub llm_max_retries: u32,
     /// Hard cap on model/tool round trips per question.
     pub agent_max_steps: usize,
+    /// File holding hashed API keys (managed with `rag-rs keys`).
+    pub api_keys_file: PathBuf,
+    /// Requests per minute allowed per API key, and how many may arrive at once.
+    pub rate_limit_per_minute: u32,
+    pub rate_limit_burst: u32,
+    /// Queries in flight across all callers before the server answers 503.
+    pub max_concurrent_queries: usize,
+    /// Bearer token for `/metrics`. Empty disables the endpoint.
+    pub metrics_token: Secret,
+    /// Optional prices in USD per million tokens, to export a cost counter. Zero = unknown.
+    pub llm_price_input_per_million: f64,
+    pub llm_price_output_per_million: f64,
+    /// Log one line per finished span with its duration (per-stage latency).
+    pub log_spans: bool,
     /// Hard cap on wall-clock time per question.
     pub agent_max_seconds: u64,
     /// Hard cap on completion tokens requested per model call.
@@ -131,6 +145,14 @@ impl Default for Settings {
             llm_first_event_timeout_secs: 30,
             llm_idle_timeout_secs: 30,
             llm_max_retries: 2,
+            api_keys_file: PathBuf::from("./data/api_keys.json"),
+            rate_limit_per_minute: 30,
+            rate_limit_burst: 5,
+            max_concurrent_queries: 16,
+            metrics_token: Secret::default(),
+            llm_price_input_per_million: 0.0,
+            llm_price_output_per_million: 0.0,
+            log_spans: false,
             agent_max_steps: 3,
             agent_max_seconds: 90,
             agent_max_output_tokens: 1024,
