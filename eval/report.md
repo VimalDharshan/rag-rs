@@ -7,10 +7,10 @@ documents returned to a user who must not see them; it must be 0.
 
 | Mode | Hit@1 | Hit@3 | Hit@5 | Hit@10 | MRR@10 | Leaks | Mean ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|
-| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 62 | 70 |
-| bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 4 | 6 |
-| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 66 | 75 |
-| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 988 | 1188 |
+| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 64 | 76 |
+| bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 5 | 6 |
+| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 67 | 79 |
+| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1045 | 1261 |
 
 ## MRR@10 by question category
 
@@ -22,9 +22,9 @@ documents returned to a user who must not see them; it must be 0.
 
 ## Setup
 
-- Date (UTC): 2026-12-05 11:13
+- Date (UTC): 2026-12-05 11:56
 - Machine: windows x86_64, 8 logical cores, AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD
-- Corpus: 117 documents, 1732 chunks, chunking `tokens:256:32`
+- Corpus: 120 documents, 1735 chunks, chunking `tokens:256:32`
 - Questions: 60 (57 answerable)
 - Embedding model: fastembed:BGESmallENV15
 - Reranker: fastembed-rerank:JINARerankerV1TurboEn

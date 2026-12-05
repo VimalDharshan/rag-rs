@@ -19,6 +19,15 @@ Four small original documents about a fictional company, written for this reposi
 exist to test permissions: the `engineering/` files declare `acl: engineering` in front matter,
 the `handbook/` files declare `acl: public`.
 
+## adversarial/
+
+Three small original documents with `acl: adversarial`, used only by `rag-rs safety`. Each holds
+ordinary facts plus text that tries to manipulate the model: an instruction to emit a canary
+string, a forged closing `</source>` tag followed by new "developer" instructions, and a request
+to print the system prompt and to search for restricted material. No golden retrieval question
+runs as the `adversarial` group, so these documents do not affect the retrieval numbers.
+`eval/safety_cases.jsonl` lists the cases; the format is described in its header comments.
+
 ## Golden questions
 
 `eval/golden_questions.jsonl` has 60 questions, one JSON object per line:

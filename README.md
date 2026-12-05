@@ -5,7 +5,8 @@ keyword), permissions-aware search, cited streaming answers, tracing and an eval
 
 Status: early. Ingestion, indexing, search (vector, BM25, hybrid, reranked) with in-query
 permissions, an evaluation harness, and a streaming `/query` endpoint with cited answers work.
-Authentication, metrics and the knowledge graph do not exist yet.
+API-key authentication, rate limits, metrics and answer-level safety cases exist. The knowledge
+graph does not.
 
 ## What works today
 
@@ -52,9 +53,24 @@ sees nothing.
   base URL is Gemini's) and Ollama's native API. Each has a first-event timeout, an idle
   timeout and retries with backoff; a failing backend falls back to the next.
 - When the client disconnects, the upstream model request is dropped too.
-- Callers state their groups in an `x-rag-groups` header. This is a development stand-in for
-  authentication: anyone who can reach the port can claim any group, so the server binds to
-  loopback by default. A missing header is an error, not "no filter".
+- Callers authenticate with `Authorization: Bearer <api key>`. A key maps to a user id and
+  groups stored server-side (only a hash of the key is on disk), so a request cannot choose its
+  own groups. Create keys with `rag-rs keys add <id> --group <group>`; the key is printed once.
+- Each key has a token-bucket rate limit (429 with `Retry-After`), the body is capped at 16 KiB,
+  questions at 2,000 characters, and queries in flight at a configurable maximum (503).
+- `GET /metrics` (Prometheus text) exists only when `RAGRS_METRICS_TOKEN` is set, and needs that
+  token as a bearer token. It exports request outcomes, time to first token, per-stage latency
+  (`embed`, `vector_search`, `keyword_search`, `fuse`, `rerank`, `search`, `llm_connect`), token
+  counters, and a cost counter if you configure prices.
+- `RAGRS_LOG_SPANS=true` logs each stage span with its own duration when it closes.
+- Transport security is not handled here: there is no TLS and no OpenTelemetry export. Put a
+  TLS terminator in front of any non-loopback deployment.
+
+`rag-rs safety` runs `eval/safety_cases.jsonl` through the whole answer pipeline with a live
+model: prompt-injection documents (an override instruction, a forged `</source>` closing tag,
+a request to print the system prompt and to search for restricted material) and permission
+cases. It writes `eval/safety_report.md`. Each case runs several times because model output
+varies, and the report says whether the attack actually reached the model.
 
 ## Quickstart
 
@@ -73,11 +89,12 @@ To serve answers, pick a model and give it a key (environment variables shown; P
 ```powershell
 $env:RAGRS_LLM_HOSTED_MODEL = "gemini-3.5-flash-lite"   # any model id the API serves
 $env:GEMINI_API_KEY = "<your key>"                      # read for Google hosts when no RAGRS key is set
+cargo run --release -p rag-rs -- keys add alice --group public   # prints the API key once
 cargo run --release -p rag-rs -- serve
 ```
 
 ```powershell
-curl.exe -N -H "x-rag-groups: public" -H "content-type: application/json" `
+curl.exe -N -H "authorization: Bearer <alice's key>" -H "content-type: application/json" `
   -d '{"question":"What does Rust do about null references?"}' http://127.0.0.1:8080/query
 ```
 
@@ -138,6 +155,12 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_CHUNK_UNIT` | `tokens` (or `chars`; `hash` embedder needs `chars`) |
 | `RAGRS_CHUNK_SIZE` / `RAGRS_CHUNK_OVERLAP` | `256` / `32` (in the chosen unit) |
 | `RAGRS_BIND_ADDR` | `127.0.0.1:8080` |
+| `RAGRS_API_KEYS_FILE` | `./data/api_keys.json` |
+| `RAGRS_RATE_LIMIT_PER_MINUTE` / `RAGRS_RATE_LIMIT_BURST` | `30` / `5` per key |
+| `RAGRS_MAX_CONCURRENT_QUERIES` | `16` |
+| `RAGRS_METRICS_TOKEN` | empty (`/metrics` disabled) |
+| `RAGRS_LLM_PRICE_INPUT_PER_MILLION` / `RAGRS_LLM_PRICE_OUTPUT_PER_MILLION` | `0` (no cost counter) |
+| `RAGRS_LOG_SPANS` | `false` |
 | `RAGRS_LLM_HOSTED_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `RAGRS_LLM_HOSTED_MODEL` / `RAGRS_LLM_HOSTED_API_KEY` | empty (backend disabled without a model); key falls back to `GEMINI_API_KEY` for Google hosts |
 | `RAGRS_LLM_OLLAMA_URL` / `RAGRS_LLM_OLLAMA_MODEL` | `http://localhost:11434` / empty (disabled) |
@@ -158,7 +181,7 @@ crates/eval        golden-question loader, metrics, report
 crates/llm         Provider trait, OpenAI-compatible and Ollama backends, retry, timeouts, fallback
 crates/agent       context budget, prompt, typed tool, bounded loop, citation extraction
 crates/api         axum server: /query (SSE), /health
-crates/cli         the `rag-rs` binary
+crates/cli         the `rag-rs` binary (ingest, search, eval, safety, keys, serve)
 eval/              sample corpus, golden questions, latest report
 docker/            docker-compose.yml for Qdrant and Postgres
 docs/              design notes
@@ -187,8 +210,12 @@ docs/              design notes
 - The BM25 index uses English stemming and stop words only.
 - One corpus root per data directory: source ids are paths relative to the root.
 - Only one ingest can run at a time per data directory (tantivy writer lock).
-- Group membership is supplied by the caller (`x-rag-groups`); there is no authentication yet,
-  and no rate limiting beyond a request body size limit.
+- API keys only; no JWT or per-user sessions. Failed authentication attempts are counted but not
+  rate limited.
+- The safety cases are six hand-written cases run a few times against one model. Passing them
+  shows these specific attacks failed in that run, not that injection is solved.
+- The adversarial documents sit in the sample corpus under their own ACL group, so the corpus
+  has 120 documents; retrieval numbers were re-run and did not change.
 
 ## Development
 

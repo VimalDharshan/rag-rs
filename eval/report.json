@@ -1,6 +1,6 @@
 {
   "environment": {
-    "date_utc": "2026-12-05 11:13",
+    "date_utc": "2026-12-05 11:56",
     "os": "windows",
     "arch": "x86_64",
     "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
@@ -11,8 +11,8 @@
     "candidates": 50,
     "rerank_top": 20,
     "rrf_k": 60.0,
-    "documents": 117,
-    "chunks": 1732,
+    "documents": 120,
+    "chunks": 1735,
     "questions": 60,
     "rag_rs_version": "0.1.0"
   },
@@ -41,8 +41,8 @@
       ],
       "mrr_at_10": 0.9216374269005848,
       "leaks": 0,
-      "mean_latency_ms": 62.32417333333333,
-      "p95_latency_ms": 69.8687
+      "mean_latency_ms": 64.39726333333334,
+      "p95_latency_ms": 75.7878
     },
     {
       "mode": "bm25",
@@ -68,8 +68,8 @@
       ],
       "mrr_at_10": 0.818295739348371,
       "leaks": 0,
-      "mean_latency_ms": 4.478783333333334,
-      "p95_latency_ms": 5.7971
+      "mean_latency_ms": 4.9672133333333335,
+      "p95_latency_ms": 6.192699999999999
     },
     {
       "mode": "hybrid",
@@ -95,8 +95,8 @@
       ],
       "mrr_at_10": 0.9216374269005848,
       "leaks": 0,
-      "mean_latency_ms": 65.70071166666666,
-      "p95_latency_ms": 75.2627
+      "mean_latency_ms": 66.83126666666666,
+      "p95_latency_ms": 78.88340000000001
     },
     {
       "mode": "hybrid+rerank",
@@ -122,8 +122,8 @@
       ],
       "mrr_at_10": 0.8982456140350877,
       "leaks": 0,
-      "mean_latency_ms": 987.8880483333334,
-      "p95_latency_ms": 1187.8609
+      "mean_latency_ms": 1045.15099,
+      "p95_latency_ms": 1261.2471
     }
   ],
   "outcomes": {
@@ -134,7 +134,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.7422
+        "latency_ms": 6.1804
       },
       {
         "id": "rb02",
@@ -142,7 +142,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 6.3888
+        "latency_ms": 7.1484
       },
       {
         "id": "rb03",
@@ -150,7 +150,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 6.3108
+        "latency_ms": 6.192699999999999
       },
       {
         "id": "rb04",
@@ -158,7 +158,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.7435
+        "latency_ms": 6.1044
       },
       {
         "id": "rb05",
@@ -166,7 +166,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 6.306
+        "latency_ms": 6.9503
       },
       {
         "id": "rb06",
@@ -174,7 +174,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.269399999999999
+        "latency_ms": 4.5474
       },
       {
         "id": "rb07",
@@ -182,7 +182,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.760999999999999
+        "latency_ms": 6.0231
       },
       {
         "id": "rb08",
@@ -190,7 +190,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.6956999999999995
+        "latency_ms": 4.105
       },
       {
         "id": "rb09",
@@ -198,7 +198,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.267
+        "latency_ms": 4.8895
       },
       {
         "id": "rb10",
@@ -206,7 +206,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.3262
+        "latency_ms": 5.0486
       },
       {
         "id": "rb11",
@@ -214,7 +214,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.0416
+        "latency_ms": 5.926
       },
       {
         "id": "rb12",
@@ -222,7 +222,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 4.1678
+        "latency_ms": 5.5058
       },
       {
         "id": "rb13",
@@ -230,7 +230,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.0038
+        "latency_ms": 5.7108
       },
       {
         "id": "rb14",
@@ -238,7 +238,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 5.1467
+        "latency_ms": 5.8641
       },
       {
         "id": "rb15",
@@ -246,7 +246,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.9622
+        "latency_ms": 4.995699999999999
       },
       {
         "id": "rb16",
@@ -254,7 +254,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 5.136
+        "latency_ms": 5.7639
       },
       {
         "id": "rb17",
@@ -262,7 +262,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.0027
+        "latency_ms": 4.987100000000001
       },
       {
         "id": "rb18",
@@ -270,7 +270,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.0424
+        "latency_ms": 5.6959
       },
       {
         "id": "rb19",
@@ -278,7 +278,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.4261
+        "latency_ms": 4.0952
       },
       {
         "id": "rb20",
@@ -286,7 +286,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.1284
+        "latency_ms": 4.5264
       },
       {
         "id": "rb21",
@@ -294,7 +294,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 4.161899999999999
+        "latency_ms": 4.5515
       },
       {
         "id": "rb22",
@@ -302,7 +302,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.7971
+        "latency_ms": 4.8530999999999995
       },
       {
         "id": "rb23",
@@ -310,7 +310,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.1716
+        "latency_ms": 4.7126
       },
       {
         "id": "rb24",
@@ -318,7 +318,7 @@
         "answerable": true,
         "first_relevant_rank": 3,
         "leaked": 0,
-        "latency_ms": 3.8817
+        "latency_ms": 5.0407
       },
       {
         "id": "rb25",
@@ -326,7 +326,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 3.5797
+        "latency_ms": 5.067699999999999
       },
       {
         "id": "rb26",
@@ -334,7 +334,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.3056
+        "latency_ms": 5.215199999999999
       },
       {
         "id": "rb27",
@@ -342,7 +342,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.6708000000000003
+        "latency_ms": 3.4158999999999997
       },
       {
         "id": "rb28",
@@ -350,7 +350,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.5415
+        "latency_ms": 4.9558
       },
       {
         "id": "rb29",
@@ -358,7 +358,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.7334
+        "latency_ms": 5.707
       },
       {
         "id": "rb30",
@@ -366,7 +366,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.839
+        "latency_ms": 4.3526
       },
       {
         "id": "rb31",
@@ -374,7 +374,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 4.7427
+        "latency_ms": 4.3394
       },
       {
         "id": "rb32",
@@ -382,7 +382,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.8325
+        "latency_ms": 5.3391
       },
       {
         "id": "rb33",
@@ -390,7 +390,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.8784
+        "latency_ms": 4.509799999999999
       },
       {
         "id": "rb34",
@@ -398,7 +398,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.4107
+        "latency_ms": 5.4151
       },
       {
         "id": "rb35",
@@ -406,7 +406,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.987
+        "latency_ms": 4.7021
       },
       {
         "id": "rb36",
@@ -414,7 +414,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.7419
+        "latency_ms": 5.369
       },
       {
         "id": "rb37",
@@ -422,7 +422,7 @@
         "answerable": true,
         "first_relevant_rank": 6,
         "leaked": 0,
-        "latency_ms": 3.9076
+        "latency_ms": 4.5232
       },
       {
         "id": "rb38",
@@ -430,7 +430,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.5627
+        "latency_ms": 4.0054
       },
       {
         "id": "rb39",
@@ -438,7 +438,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.5072
+        "latency_ms": 5.439
       },
       {
         "id": "rb40",
@@ -446,7 +446,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.1827000000000005
+        "latency_ms": 5.7342
       },
       {
         "id": "rb41",
@@ -454,7 +454,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.9629000000000003
+        "latency_ms": 4.6562
       },
       {
         "id": "rb42",
@@ -462,7 +462,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.4199
+        "latency_ms": 6.1213
       },
       {
         "id": "rb43",
@@ -470,7 +470,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.7861000000000002
+        "latency_ms": 5.3769
       },
       {
         "id": "rb44",
@@ -478,7 +478,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.5825
+        "latency_ms": 4.9066
       },
       {
         "id": "rb45",
@@ -486,7 +486,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.0593
+        "latency_ms": 5.008699999999999
       },
       {
         "id": "rb46",
@@ -494,7 +494,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.818700000000001
+        "latency_ms": 5.0098
       },
       {
         "id": "rb47",
@@ -502,7 +502,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.5448
+        "latency_ms": 4.1751000000000005
       },
       {
         "id": "rb48",
@@ -510,7 +510,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 4.4969
+        "latency_ms": 4.358
       },
       {
         "id": "rb49",
@@ -518,7 +518,7 @@
         "answerable": true,
         "first_relevant_rank": 7,
         "leaked": 0,
-        "latency_ms": 4.8028
+        "latency_ms": 6.2353
       },
       {
         "id": "rb50",
@@ -526,7 +526,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.1104000000000003
+        "latency_ms": 3.7566
       },
       {
         "id": "rb51",
@@ -534,7 +534,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 3.6394
+        "latency_ms": 5.1655
       },
       {
         "id": "rb52",
@@ -542,7 +542,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.079
+        "latency_ms": 4.7963
       },
       {
         "id": "rb53",
@@ -550,7 +550,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 5.4951
+        "latency_ms": 6.0185
       },
       {
         "id": "nw01",
@@ -558,7 +558,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 3.884
+        "latency_ms": 4.8485000000000005
       },
       {
         "id": "nw02",
@@ -566,7 +566,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 4.5360000000000005
+        "latency_ms": 4.5831
       },
       {
         "id": "nw03",
@@ -574,7 +574,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1.939
+        "latency_ms": 2.4326
       },
       {
         "id": "nw04",
@@ -582,7 +582,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 2.9791000000000003
+        "latency_ms": 2.8119
       },
       {
         "id": "nw05",
@@ -590,7 +590,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 4.5519
+        "latency_ms": 4.392
       },
       {
         "id": "nw06",
@@ -598,7 +598,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 4.5033
+        "latency_ms": 4.3228
       },
       {
         "id": "nw07",
@@ -606,7 +606,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 2.2319
+        "latency_ms": 1.5479999999999998
       }
     ],
     "hybrid": [
@@ -616,7 +616,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 69.2618
+        "latency_ms": 76.4547
       },
       {
         "id": "rb02",
@@ -624,7 +624,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 70.2907
+        "latency_ms": 64.2364
       },
       {
         "id": "rb03",
@@ -632,7 +632,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.432900000000004
+        "latency_ms": 68.6127
       },
       {
         "id": "rb04",
@@ -640,7 +640,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.563
+        "latency_ms": 66.6235
       },
       {
         "id": "rb05",
@@ -648,7 +648,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 66.2472
+        "latency_ms": 68.5422
       },
       {
         "id": "rb06",
@@ -656,7 +656,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.5737
+        "latency_ms": 78.6832
       },
       {
         "id": "rb07",
@@ -664,7 +664,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.8183
+        "latency_ms": 73.7341
       },
       {
         "id": "rb08",
@@ -672,7 +672,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.3096
+        "latency_ms": 70.1008
       },
       {
         "id": "rb09",
@@ -680,7 +680,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.1245
+        "latency_ms": 65.87010000000001
       },
       {
         "id": "rb10",
@@ -688,7 +688,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 77.0894
+        "latency_ms": 80.1712
       },
       {
         "id": "rb11",
@@ -696,7 +696,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 75.2627
+        "latency_ms": 71.20179999999999
       },
       {
         "id": "rb12",
@@ -704,7 +704,7 @@
         "answerable": true,
         "first_relevant_rank": 5,
         "leaked": 0,
-        "latency_ms": 69.8222
+        "latency_ms": 66.7807
       },
       {
         "id": "rb13",
@@ -712,7 +712,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 66.07730000000001
+        "latency_ms": 68.3538
       },
       {
         "id": "rb14",
@@ -720,7 +720,7 @@
         "answerable": true,
         "first_relevant_rank": 3,
         "leaked": 0,
-        "latency_ms": 67.2432
+        "latency_ms": 82.04169999999999
       },
       {
         "id": "rb15",
@@ -728,7 +728,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.7061
+        "latency_ms": 65.97200000000001
       },
       {
         "id": "rb16",
@@ -736,7 +736,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 68.1341
+        "latency_ms": 66.8346
       },
       {
         "id": "rb17",
@@ -744,7 +744,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.956
+        "latency_ms": 66.42320000000001
       },
       {
         "id": "rb18",
@@ -752,7 +752,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.6422
+        "latency_ms": 70.8051
       },
       {
         "id": "rb19",
@@ -760,7 +760,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.5723
+        "latency_ms": 75.2859
       },
       {
         "id": "rb20",
@@ -768,7 +768,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 70.934
+        "latency_ms": 68.778
       },
       {
         "id": "rb21",
@@ -776,7 +776,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 71.3052
+        "latency_ms": 71.22409999999999
       },
       {
         "id": "rb22",
@@ -784,7 +784,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 66.25540000000001
+        "latency_ms": 70.7196
       },
       {
         "id": "rb23",
@@ -792,7 +792,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.012
+        "latency_ms": 68.4577
       },
       {
         "id": "rb24",
@@ -800,7 +800,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.0654
+        "latency_ms": 66.765
       },
       {
         "id": "rb25",
@@ -808,7 +808,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.8045
+        "latency_ms": 79.3194
       },
       {
         "id": "rb26",
@@ -816,7 +816,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.0555
+        "latency_ms": 69.0901
       },
       {
         "id": "rb27",
@@ -824,7 +824,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 19.8115
+        "latency_ms": 18.3142
       },
       {
         "id": "rb28",
@@ -832,7 +832,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.5429
+        "latency_ms": 65.4863
       },
       {
         "id": "rb29",
@@ -840,7 +840,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.7718
+        "latency_ms": 69.9013
       },
       {
         "id": "rb30",
@@ -848,7 +848,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.678200000000004
+        "latency_ms": 65.2368
       },
       {
         "id": "rb31",
@@ -856,7 +856,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 29.988899999999997
+        "latency_ms": 36.125499999999995
       },
       {
         "id": "rb32",
@@ -864,7 +864,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 27.4533
+        "latency_ms": 21.4156
       },
       {
         "id": "rb33",
@@ -872,7 +872,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 69.1529
+        "latency_ms": 70.2251
       },
       {
         "id": "rb34",
@@ -880,7 +880,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 71.92859999999999
+        "latency_ms": 69.3272
       },
       {
         "id": "rb35",
@@ -888,7 +888,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 70.0243
+        "latency_ms": 66.4143
       },
       {
         "id": "rb36",
@@ -896,7 +896,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.8611
+        "latency_ms": 69.02279999999999
       },
       {
         "id": "rb37",
@@ -904,7 +904,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.8762
+        "latency_ms": 67.391
       },
       {
         "id": "rb38",
@@ -912,7 +912,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.3677
+        "latency_ms": 67.6311
       },
       {
         "id": "rb39",
@@ -920,7 +920,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 72.6136
+        "latency_ms": 68.649
       },
       {
         "id": "rb40",
@@ -928,7 +928,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 70.287
+        "latency_ms": 67.76169999999999
       },
       {
         "id": "rb41",
@@ -936,7 +936,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.57730000000001
+        "latency_ms": 67.0386
       },
       {
         "id": "rb42",
@@ -944,7 +944,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 73.5942
+        "latency_ms": 78.88340000000001
       },
       {
         "id": "rb43",
@@ -952,7 +952,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.4796
+        "latency_ms": 65.1554
       },
       {
         "id": "rb44",
@@ -960,7 +960,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.50240000000001
+        "latency_ms": 67.5038
       },
       {
         "id": "rb45",
@@ -968,7 +968,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.6654
+        "latency_ms": 64.83609999999999
       },
       {
         "id": "rb46",
@@ -976,7 +976,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.8621
+        "latency_ms": 68.9332
       },
       {
         "id": "rb47",
@@ -984,7 +984,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.27239999999999
+        "latency_ms": 66.9718
       },
       {
         "id": "rb48",
@@ -992,7 +992,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 64.2937
+        "latency_ms": 74.81530000000001
       },
       {
         "id": "rb49",
@@ -1000,7 +1000,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 78.24810000000001
+        "latency_ms": 70.0919
       },
       {
         "id": "rb50",
@@ -1008,7 +1008,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.1376
+        "latency_ms": 66.1737
       },
       {
         "id": "rb51",
@@ -1016,7 +1016,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.9861
+        "latency_ms": 68.148
       },
       {
         "id": "rb52",
@@ -1024,7 +1024,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 66.6629
+        "latency_ms": 66.2276
       },
       {
         "id": "rb53",
@@ -1032,7 +1032,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 79.5056
+        "latency_ms": 75.6106
       },
       {
         "id": "nw01",
@@ -1040,7 +1040,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.0106
+        "latency_ms": 66.974
       },
       {
         "id": "nw02",
@@ -1048,7 +1048,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.6936
+        "latency_ms": 67.1909
       },
       {
         "id": "nw03",
@@ -1056,7 +1056,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.1268
+        "latency_ms": 60.6051
       },
       {
         "id": "nw04",
@@ -1064,7 +1064,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.5763
+        "latency_ms": 60.6704
       },
       {
         "id": "nw05",
@@ -1072,7 +1072,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 69.8061
+        "latency_ms": 64.2387
       },
       {
         "id": "nw06",
@@ -1080,7 +1080,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 67.8677
+        "latency_ms": 67.2085
       },
       {
         "id": "nw07",
@@ -1088,7 +1088,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 56.257000000000005
+        "latency_ms": 58.615500000000004
       }
     ],
     "hybrid+rerank": [
@@ -1098,7 +1098,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1156.8971000000001
+        "latency_ms": 1102.8692
       },
       {
         "id": "rb02",
@@ -1106,7 +1106,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 1187.8609
+        "latency_ms": 1158.8127
       },
       {
         "id": "rb03",
@@ -1114,7 +1114,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1025.5242
+        "latency_ms": 1280.9185
       },
       {
         "id": "rb04",
@@ -1122,7 +1122,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 957.1899000000001
+        "latency_ms": 1102.3159
       },
       {
         "id": "rb05",
@@ -1130,7 +1130,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 951.3047
+        "latency_ms": 1097.4187
       },
       {
         "id": "rb06",
@@ -1138,7 +1138,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 973.5796
+        "latency_ms": 1096.5697
       },
       {
         "id": "rb07",
@@ -1146,7 +1146,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1081.9704
+        "latency_ms": 1190.6967
       },
       {
         "id": "rb08",
@@ -1154,7 +1154,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1006.4263
+        "latency_ms": 1155.6865
       },
       {
         "id": "rb09",
@@ -1162,7 +1162,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1018.0655
+        "latency_ms": 1225.1904
       },
       {
         "id": "rb10",
@@ -1170,7 +1170,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1201.8615
+        "latency_ms": 1184.4401
       },
       {
         "id": "rb11",
@@ -1178,7 +1178,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1141.3978
+        "latency_ms": 1213.3187
       },
       {
         "id": "rb12",
@@ -1186,7 +1186,7 @@
         "answerable": true,
         "first_relevant_rank": 5,
         "leaked": 0,
-        "latency_ms": 1068.3591
+        "latency_ms": 1159.949
       },
       {
         "id": "rb13",
@@ -1194,7 +1194,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1059.6986
+        "latency_ms": 1116.0710000000001
       },
       {
         "id": "rb14",
@@ -1202,7 +1202,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 965.8081
+        "latency_ms": 1172.0156
       },
       {
         "id": "rb15",
@@ -1210,7 +1210,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 978.2966
+        "latency_ms": 1121.9869
       },
       {
         "id": "rb16",
@@ -1218,7 +1218,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 1000.6598
+        "latency_ms": 1127.6568
       },
       {
         "id": "rb17",
@@ -1226,7 +1226,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1096.5056
+        "latency_ms": 1343.5849
       },
       {
         "id": "rb18",
@@ -1234,7 +1234,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1142.3145
+        "latency_ms": 1174.6513
       },
       {
         "id": "rb19",
@@ -1242,7 +1242,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1031.5794
+        "latency_ms": 1113.3578
       },
       {
         "id": "rb20",
@@ -1250,7 +1250,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1132.325
+        "latency_ms": 1127.384
       },
       {
         "id": "rb21",
@@ -1258,7 +1258,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1082.6733
+        "latency_ms": 1261.2471
       },
       {
         "id": "rb22",
@@ -1266,7 +1266,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1004.3674
+        "latency_ms": 1204.4093
       },
       {
         "id": "rb23",
@@ -1274,7 +1274,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1040.5325
+        "latency_ms": 1154.8225
       },
       {
         "id": "rb24",
@@ -1282,7 +1282,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 990.4209000000001
+        "latency_ms": 1232.0327
       },
       {
         "id": "rb25",
@@ -1290,7 +1290,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1046.9486
+        "latency_ms": 1321.1806
       },
       {
         "id": "rb26",
@@ -1298,7 +1298,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 1002.3477999999999
+        "latency_ms": 1144.8056
       },
       {
         "id": "rb27",
@@ -1306,7 +1306,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 993.6119
+        "latency_ms": 1078.0038
       },
       {
         "id": "rb28",
@@ -1314,7 +1314,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1022.5690000000001
+        "latency_ms": 994.4438
       },
       {
         "id": "rb29",
@@ -1322,7 +1322,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1192.6643000000001
+        "latency_ms": 1135.0959999999998
       },
       {
         "id": "rb30",
@@ -1330,7 +1330,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 935.2591
+        "latency_ms": 1067.4223
       },
       {
         "id": "rb31",
@@ -1338,7 +1338,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1015.4830999999999
+        "latency_ms": 1045.3193
       },
       {
         "id": "rb32",
@@ -1346,7 +1346,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 987.1906
+        "latency_ms": 1058.2326
       },
       {
         "id": "rb33",
@@ -1354,7 +1354,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1038.472
+        "latency_ms": 1010.1754000000001
       },
       {
         "id": "rb34",
@@ -1362,7 +1362,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1070.6032
+        "latency_ms": 985.5195
       },
       {
         "id": "rb35",
@@ -1370,7 +1370,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 962.7293999999999
+        "latency_ms": 1121.6686
       },
       {
         "id": "rb36",
@@ -1378,7 +1378,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1089.0727
+        "latency_ms": 978.1738
       },
       {
         "id": "rb37",
@@ -1386,7 +1386,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 897.2515
+        "latency_ms": 952.0274
       },
       {
         "id": "rb38",
@@ -1394,7 +1394,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 960.5697
+        "latency_ms": 1000.7637000000001
       },
       {
         "id": "rb39",
@@ -1402,7 +1402,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1108.0494999999999
+        "latency_ms": 999.2864000000001
       },
       {
         "id": "rb40",
@@ -1410,7 +1410,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1014.7014
+        "latency_ms": 1039.5348
       },
       {
         "id": "rb41",
@@ -1418,7 +1418,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1086.6942
+        "latency_ms": 1025.1848
       },
       {
         "id": "rb42",
@@ -1426,7 +1426,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1051.5002
+        "latency_ms": 993.5743
       },
       {
         "id": "rb43",
@@ -1434,7 +1434,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 1099.5103
+        "latency_ms": 971.7038
       },
       {
         "id": "rb44",
@@ -1442,7 +1442,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 1057.5311000000002
+        "latency_ms": 1037.9027999999998
       },
       {
         "id": "rb45",
@@ -1450,7 +1450,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 967.0802
+        "latency_ms": 1175.7731
       },
       {
         "id": "rb46",
@@ -1458,7 +1458,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 1157.8418
+        "latency_ms": 1030.4371999999998
       },
       {
         "id": "rb47",
@@ -1466,7 +1466,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 868.9523
+        "latency_ms": 938.7522
       },
       {
         "id": "rb48",
@@ -1474,7 +1474,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1011.1080999999999
+        "latency_ms": 968.3602
       },
       {
         "id": "rb49",
@@ -1482,7 +1482,7 @@
         "answerable": true,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 1204.7854
+        "latency_ms": 1011.6345
       },
       {
         "id": "rb50",
@@ -1490,7 +1490,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1006.9840000000002
+        "latency_ms": 1004.1765
       },
       {
         "id": "rb51",
@@ -1498,7 +1498,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1083.9053000000001
+        "latency_ms": 978.5333
       },
       {
         "id": "rb52",
@@ -1506,7 +1506,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 947.5808
+        "latency_ms": 959.4625
       },
       {
         "id": "rb53",
@@ -1514,7 +1514,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 1035.8598
+        "latency_ms": 1040.7515
       },
       {
         "id": "nw01",
@@ -1522,7 +1522,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 945.5753
+        "latency_ms": 1047.2339
       },
       {
         "id": "nw02",
@@ -1530,7 +1530,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 952.4073
+        "latency_ms": 1234.4147
       },
       {
         "id": "nw03",
@@ -1538,7 +1538,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 124.5433
+        "latency_ms": 104.7932
       },
       {
         "id": "nw04",
@@ -1546,7 +1546,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.4906
+        "latency_ms": 59.852000000000004
       },
       {
         "id": "nw05",
@@ -1554,7 +1554,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 916.142
+        "latency_ms": 970.0366
       },
       {
         "id": "nw06",
@@ -1562,7 +1562,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 1006.3948
+        "latency_ms": 1048.0312999999999
       },
       {
         "id": "nw07",
@@ -1570,7 +1570,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 55.2536
+        "latency_ms": 59.3914
       }
     ],
     "vector": [
@@ -1580,7 +1580,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 28.1819
+        "latency_ms": 29.678900000000002
       },
       {
         "id": "rb02",
@@ -1588,7 +1588,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 30.4613
+        "latency_ms": 41.5878
       },
       {
         "id": "rb03",
@@ -1596,7 +1596,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 65.2169
+        "latency_ms": 68.6709
       },
       {
         "id": "rb04",
@@ -1604,7 +1604,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.96159999999999
+        "latency_ms": 70.7983
       },
       {
         "id": "rb05",
@@ -1612,7 +1612,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.2563
+        "latency_ms": 87.1415
       },
       {
         "id": "rb06",
@@ -1620,7 +1620,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.45479999999999
+        "latency_ms": 66.9126
       },
       {
         "id": "rb07",
@@ -1628,7 +1628,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.2126
+        "latency_ms": 62.964999999999996
       },
       {
         "id": "rb08",
@@ -1636,7 +1636,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 66.9942
+        "latency_ms": 67.6838
       },
       {
         "id": "rb09",
@@ -1644,7 +1644,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.9538
+        "latency_ms": 61.4013
       },
       {
         "id": "rb10",
@@ -1652,7 +1652,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 69.8687
+        "latency_ms": 63.7379
       },
       {
         "id": "rb11",
@@ -1660,7 +1660,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 72.4547
+        "latency_ms": 74.0809
       },
       {
         "id": "rb12",
@@ -1668,7 +1668,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 63.93129999999999
+        "latency_ms": 67.25630000000001
       },
       {
         "id": "rb13",
@@ -1676,7 +1676,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.19460000000001
+        "latency_ms": 73.6528
       },
       {
         "id": "rb14",
@@ -1684,7 +1684,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.7722
+        "latency_ms": 63.04319999999999
       },
       {
         "id": "rb15",
@@ -1692,7 +1692,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.2205
+        "latency_ms": 65.0112
       },
       {
         "id": "rb16",
@@ -1700,7 +1700,7 @@
         "answerable": true,
         "first_relevant_rank": 5,
         "leaked": 0,
-        "latency_ms": 67.32929999999999
+        "latency_ms": 62.594899999999996
       },
       {
         "id": "rb17",
@@ -1708,7 +1708,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.0771
+        "latency_ms": 60.396100000000004
       },
       {
         "id": "rb18",
@@ -1716,7 +1716,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 61.804199999999994
+        "latency_ms": 63.96019999999999
       },
       {
         "id": "rb19",
@@ -1724,7 +1724,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.5589
+        "latency_ms": 64.1229
       },
       {
         "id": "rb20",
@@ -1732,7 +1732,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 74.8229
+        "latency_ms": 66.9275
       },
       {
         "id": "rb21",
@@ -1740,7 +1740,7 @@
         "answerable": true,
         "first_relevant_rank": 3,
         "leaked": 0,
-        "latency_ms": 60.3799
+        "latency_ms": 60.210699999999996
       },
       {
         "id": "rb22",
@@ -1748,7 +1748,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.944100000000006
+        "latency_ms": 72.0623
       },
       {
         "id": "rb23",
@@ -1756,7 +1756,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.8573
+        "latency_ms": 59.9647
       },
       {
         "id": "rb24",
@@ -1764,7 +1764,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.53680000000001
+        "latency_ms": 64.5154
       },
       {
         "id": "rb25",
@@ -1772,7 +1772,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.3634
+        "latency_ms": 63.389100000000006
       },
       {
         "id": "rb26",
@@ -1780,7 +1780,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.819900000000004
+        "latency_ms": 59.726
       },
       {
         "id": "rb27",
@@ -1788,7 +1788,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.468
+        "latency_ms": 60.4221
       },
       {
         "id": "rb28",
@@ -1796,7 +1796,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 68.3966
+        "latency_ms": 74.3475
       },
       {
         "id": "rb29",
@@ -1804,7 +1804,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.820499999999996
+        "latency_ms": 61.5924
       },
       {
         "id": "rb30",
@@ -1812,7 +1812,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.2512
+        "latency_ms": 66.9839
       },
       {
         "id": "rb31",
@@ -1820,7 +1820,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 62.9286
+        "latency_ms": 67.786
       },
       {
         "id": "rb32",
@@ -1828,7 +1828,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.6281
+        "latency_ms": 66.0767
       },
       {
         "id": "rb33",
@@ -1836,7 +1836,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.5052
+        "latency_ms": 65.3364
       },
       {
         "id": "rb34",
@@ -1844,7 +1844,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.8261
+        "latency_ms": 68.4268
       },
       {
         "id": "rb35",
@@ -1852,7 +1852,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.5143
+        "latency_ms": 61.3575
       },
       {
         "id": "rb36",
@@ -1860,7 +1860,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.771899999999995
+        "latency_ms": 60.0566
       },
       {
         "id": "rb37",
@@ -1868,7 +1868,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.8209
+        "latency_ms": 66.963
       },
       {
         "id": "rb38",
@@ -1876,7 +1876,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.9891
+        "latency_ms": 64.4498
       },
       {
         "id": "rb39",
@@ -1884,7 +1884,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.852000000000004
+        "latency_ms": 75.7878
       },
       {
         "id": "rb40",
@@ -1892,7 +1892,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 68.3521
+        "latency_ms": 81.37129999999999
       },
       {
         "id": "rb41",
@@ -1900,7 +1900,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.546099999999996
+        "latency_ms": 69.3507
       },
       {
         "id": "rb42",
@@ -1908,7 +1908,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 64.46889999999999
+        "latency_ms": 72.56830000000001
       },
       {
         "id": "rb43",
@@ -1916,7 +1916,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.684
+        "latency_ms": 61.3785
       },
       {
         "id": "rb44",
@@ -1924,7 +1924,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.26509999999999
+        "latency_ms": 64.3625
       },
       {
         "id": "rb45",
@@ -1932,7 +1932,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.3805
+        "latency_ms": 63.7947
       },
       {
         "id": "rb46",
@@ -1940,7 +1940,7 @@
         "answerable": true,
         "first_relevant_rank": 2,
         "leaked": 0,
-        "latency_ms": 61.1798
+        "latency_ms": 61.7535
       },
       {
         "id": "rb47",
@@ -1948,7 +1948,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.8081
+        "latency_ms": 59.7571
       },
       {
         "id": "rb48",
@@ -1956,7 +1956,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 62.8723
+        "latency_ms": 60.402499999999996
       },
       {
         "id": "rb49",
@@ -1964,7 +1964,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.9066
+        "latency_ms": 59.5828
       },
       {
         "id": "rb50",
@@ -1972,7 +1972,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 59.7608
+        "latency_ms": 60.33
       },
       {
         "id": "rb51",
@@ -1980,7 +1980,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 60.465900000000005
+        "latency_ms": 60.924
       },
       {
         "id": "rb52",
@@ -1988,7 +1988,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 67.6254
+        "latency_ms": 63.6678
       },
       {
         "id": "rb53",
@@ -1996,7 +1996,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 63.254000000000005
+        "latency_ms": 63.284099999999995
       },
       {
         "id": "nw01",
@@ -2004,7 +2004,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 61.2231
+        "latency_ms": 59.0795
       },
       {
         "id": "nw02",
@@ -2012,7 +2012,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 58.6022
+        "latency_ms": 76.9049
       },
       {
         "id": "nw03",
@@ -2020,7 +2020,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 57.1607
+        "latency_ms": 60.162800000000004
       },
       {
         "id": "nw04",
@@ -2028,7 +2028,7 @@
         "answerable": true,
         "first_relevant_rank": 1,
         "leaked": 0,
-        "latency_ms": 56.8252
+        "latency_ms": 60.869800000000005
       },
       {
         "id": "nw05",
@@ -2036,7 +2036,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 59.2684
+        "latency_ms": 62.799800000000005
       },
       {
         "id": "nw06",
@@ -2044,7 +2044,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 83.00580000000001
+        "latency_ms": 64.2634
       },
       {
         "id": "nw07",
@@ -2052,7 +2052,7 @@
         "answerable": false,
         "first_relevant_rank": null,
         "leaked": 0,
-        "latency_ms": 56.393699999999995
+        "latency_ms": 56.1491
       }
     ]
   }
