@@ -4,6 +4,7 @@ use crate::search::{Search, SearchError};
 use crate::tools::{ToolInvocation, tool_specs};
 use futures::StreamExt;
 use futures::stream::BoxStream;
+use rag_core::telemetry::timed;
 use rag_core::{Principal, Query};
 use rag_llm::{ChatRequest, Event, FinishReason, LlmError, Message, Provider, ToolCall, Usage};
 use serde::Serialize;
@@ -127,7 +128,7 @@ impl Agent {
             let mut steps = 0;
 
             let query = Query { text: question.clone(), top_k: config.top_k, principal: principal.clone() };
-            let hits = match timeout_at(deadline, search.search(&query)).await {
+            let hits = match timeout_at(deadline, timed("search", search.search(&query))).await {
                 Ok(result) => result?,
                 Err(_) => Vec::new(),
             };
@@ -150,7 +151,7 @@ impl Agent {
                     max_tokens: config.max_output_tokens,
                     temperature: config.temperature,
                 };
-                let mut events = match timeout_at(deadline, provider.stream(request)).await {
+                let mut events = match timeout_at(deadline, timed("llm_connect", provider.stream(request))).await {
                     Ok(result) => result?,
                     Err(_) => { stop = StopReason::Timeout; break 'steps; }
                 };
@@ -211,7 +212,7 @@ impl Agent {
                             Ok(ToolInvocation::SearchDocuments(args)) => {
                                 yield AgentEvent::ToolCall { query: args.query.clone() };
                                 let q = Query { text: args.query, top_k: config.top_k, principal: principal.clone() };
-                                match timeout_at(deadline, search.search(&q)).await {
+                                match timeout_at(deadline, timed("search", search.search(&q))).await {
                                     Err(_) => { stop = StopReason::Timeout; break 'steps; }
                                     Ok(found) => {
                                         let (block, added) = context.add(&found?);

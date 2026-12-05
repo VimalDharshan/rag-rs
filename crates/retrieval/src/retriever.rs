@@ -1,6 +1,7 @@
 use crate::StoreError;
 use crate::fusion::reciprocal_rank_fusion;
 use crate::search::{KeywordSearch, VectorSearch};
+use rag_core::telemetry::timed;
 use rag_core::{Hit, Query};
 use rag_embed::{EmbedError, Embedder, Reranker};
 use std::sync::Arc;
@@ -97,19 +98,25 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         let dense = if matches!(mode, Mode::Vector | Mode::Hybrid | Mode::HybridRerank) {
             let embedder = Arc::clone(&self.embedder);
             let text = query.text.clone();
-            let vector = tokio::task::spawn_blocking(move || embedder.embed_query(&text))
-                .await
-                .map_err(|e| RetrievalError::Join(e.to_string()))??;
-            self.vector.search(vector, groups, n).await?
+            let vector = timed("embed", async {
+                tokio::task::spawn_blocking(move || embedder.embed_query(&text))
+                    .await
+                    .map_err(|e| RetrievalError::Join(e.to_string()))
+            })
+            .await??;
+            timed("vector_search", self.vector.search(vector, groups, n)).await?
         } else {
             Vec::new()
         };
         let sparse = if matches!(mode, Mode::Bm25 | Mode::Hybrid | Mode::HybridRerank) {
             let keyword = Arc::clone(&self.keyword);
             let (text, groups) = (query.text.clone(), groups.clone());
-            tokio::task::spawn_blocking(move || keyword.search(&text, &groups, n))
-                .await
-                .map_err(|e| RetrievalError::Join(e.to_string()))??
+            timed("keyword_search", async {
+                tokio::task::spawn_blocking(move || keyword.search(&text, &groups, n))
+                    .await
+                    .map_err(|e| RetrievalError::Join(e.to_string()))
+            })
+            .await??
         } else {
             Vec::new()
         };
@@ -123,12 +130,15 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
             Mode::Vector => dense,
             Mode::Bm25 => sparse,
             Mode::Hybrid | Mode::HybridRerank => {
-                reciprocal_rank_fusion(&[dense, sparse], self.config.rrf_k)
+                timed("fuse", async {
+                    reciprocal_rank_fusion(&[dense, sparse], self.config.rrf_k)
+                })
+                .await
             }
         };
 
         if mode == Mode::HybridRerank {
-            hits = self.rerank(&query.text, hits).await?;
+            hits = timed("rerank", self.rerank(&query.text, hits)).await?;
         }
         hits.truncate(query.top_k);
         Ok(hits)
