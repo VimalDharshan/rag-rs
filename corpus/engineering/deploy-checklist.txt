@@ -1,0 +1,10 @@
+Deploy checklist (engineering only)
+
+Before deploying: confirm that the main branch is green, that database migrations are backward
+compatible, and that a rollback plan is written in the release ticket.
+
+During the deploy: roll out to one canary instance first and watch error rate and latency for ten
+minutes. Continue only if both stay flat.
+
+After the deploy: check the dashboards, close the release ticket and tag the release. If error
+rate rises by more than one percentage point, roll back first and investigate afterwards.
