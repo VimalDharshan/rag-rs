@@ -18,5 +18,5 @@ Guidelines:
 
 - Keep public boundaries typed (serde, and schemars where LLM or tool output is involved).
 - Only claim performance numbers you measured, and record hardware and versions with them.
-- Use only public or original data in `corpus/`. Never commit private documents.
+- Use only public or original data in `eval/corpus/`. Never commit private documents.
 - Record significant design decisions as a short file in `docs/adr/`.
