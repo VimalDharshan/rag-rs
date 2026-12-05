@@ -1,0 +1,26 @@
+[package]
+name = "rag-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rag-core.workspace = true
+rag-llm.workspace = true
+rag-retrieval.workspace = true
+async-stream.workspace = true
+futures.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rag-embed.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
