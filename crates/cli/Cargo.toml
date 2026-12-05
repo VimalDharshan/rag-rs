@@ -10,9 +10,12 @@ name = "rag-rs"
 path = "src/main.rs"
 
 [dependencies]
+rag-agent.workspace = true
+rag-api.workspace = true
 rag-core.workspace = true
 rag-embed.workspace = true
 rag-ingest.workspace = true
+rag-llm.workspace = true
 rag-retrieval.workspace = true
 rag-eval.workspace = true
 serde_json.workspace = true
@@ -20,6 +23,7 @@ anyhow.workspace = true
 clap.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+axum.workspace = true
 
 [lints]
 workspace = true

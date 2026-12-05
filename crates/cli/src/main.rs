@@ -1,10 +1,13 @@
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
+use rag_agent::{Agent, AgentConfig, RetrieverSearch};
+use rag_api::{AppState, router};
 use rag_core::{Settings, telemetry};
 use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
 use rag_eval::report::format_utc;
 use rag_eval::{Environment, Report, golden};
 use rag_ingest::{Chunker, IngestOptions, Ingestor, Manifest};
+use rag_llm::{Fallback, Ollama, OpenAiCompatible, Policy, Provider, Reliable};
 use rag_retrieval::{
     KeywordWriter, Mode, QdrantStore, Retriever, RetrieverConfig, TantivySearcher, TantivyWriter,
     VectorWriter,
@@ -52,6 +55,15 @@ enum Command {
         #[arg(long, default_value_t = 5)]
         top_k: usize,
     },
+    /// Serve `POST /query` (streamed, cited answers) and `GET /health`.
+    Serve {
+        /// Address to bind; defaults to `bind_addr` from the configuration (loopback).
+        #[arg(long)]
+        bind: Option<String>,
+        /// Retrieval mode used for answers.
+        #[arg(long, default_value = "hybrid")]
+        mode: Mode,
+    },
     /// Run the golden questions through every retrieval mode and write a report.
     Eval {
         #[arg(long, default_value = "eval/golden_questions.jsonl")]
@@ -81,6 +93,7 @@ async fn main() -> Result<()> {
             groups,
             top_k,
         } => search(&settings, &query, mode, groups, top_k).await,
+        Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
         Command::Eval { golden, out } => eval(&settings, &golden, &out).await,
     }
 }
@@ -267,6 +280,81 @@ async fn search(
             snippet
         );
     }
+    Ok(())
+}
+
+/// Builds the model chain: hosted first, local second, each with timeouts and retries.
+/// A backend whose model name is empty is skipped.
+fn build_provider(settings: &Settings) -> Result<Arc<dyn Provider>> {
+    let policy = Policy {
+        first_event_timeout: std::time::Duration::from_secs(settings.llm_first_event_timeout_secs),
+        idle_timeout: std::time::Duration::from_secs(settings.llm_idle_timeout_secs),
+        max_retries: settings.llm_max_retries,
+        ..Policy::default()
+    };
+    let mut chain: Vec<Arc<dyn Provider>> = Vec::new();
+
+    if !settings.llm_hosted_model.is_empty() {
+        let mut key = settings.llm_hosted_api_key.expose().to_owned();
+        if key.is_empty() && settings.llm_hosted_base_url.contains("googleapis.com") {
+            key = std::env::var("GEMINI_API_KEY").unwrap_or_default();
+        }
+        let key = (!key.is_empty()).then_some(key);
+        if key.is_none() {
+            tracing::warn!(
+                "hosted model is set but no API key was found; requests will be rejected"
+            );
+        }
+        let hosted = OpenAiCompatible::new(
+            "hosted",
+            &settings.llm_hosted_base_url,
+            key,
+            settings.llm_hosted_model.clone(),
+        )?;
+        chain.push(Arc::new(Reliable::new(Arc::new(hosted), policy)));
+    }
+    if !settings.llm_ollama_model.is_empty() {
+        let local = Ollama::new(&settings.llm_ollama_url, settings.llm_ollama_model.clone())?;
+        chain.push(Arc::new(Reliable::new(Arc::new(local), policy)));
+    }
+    if chain.is_empty() {
+        bail!(
+            "no language model configured: set RAGRS_LLM_HOSTED_MODEL (and an API key)              and/or RAGRS_LLM_OLLAMA_MODEL"
+        );
+    }
+    Ok(Arc::new(Fallback::new(chain)))
+}
+
+async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<()> {
+    let provider = build_provider(settings)?;
+    let (retriever, _) = build_retriever(settings).await?;
+    let config = AgentConfig {
+        max_steps: settings.agent_max_steps,
+        max_duration: std::time::Duration::from_secs(settings.agent_max_seconds),
+        max_output_tokens: settings.agent_max_output_tokens,
+        max_total_tokens: settings.agent_max_total_tokens,
+        context_token_budget: settings.context_token_budget,
+        ..AgentConfig::default()
+    };
+    let search = Arc::new(RetrieverSearch { retriever, mode });
+    let agent = Agent::new(provider, search, config);
+    let app = router(Arc::new(AppState { agent }));
+
+    let addr = bind.unwrap_or_else(|| settings.bind_addr.clone());
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await
+        .with_context(|| format!("binding {addr}"))?;
+    if !listener.local_addr()?.ip().is_loopback() {
+        tracing::warn!(
+            "listening on a non-loopback address; callers choose their own groups until authentication is added"
+        );
+    }
+    tracing::info!(addr = %listener.local_addr()?, mode = mode.name(), "serving");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
     Ok(())
 }
 
