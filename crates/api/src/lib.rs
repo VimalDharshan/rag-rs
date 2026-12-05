@@ -2,42 +2,60 @@
 //!
 //! Cancellation needs no code of its own. When the client disconnects, the server drops the
 //! response stream; that drops the agent stream, which drops the model stream, which closes the
-//! upstream HTTP request. `tests/cancel.rs` checks the whole chain.
+//! upstream HTTP request. `tests/query.rs` checks the whole chain.
 //!
-//! Authentication is not part of this phase. Callers state their groups in the
-//! `x-rag-groups` header, which is a development stand-in: anyone who can reach the port
-//! can claim any group. Bind to loopback until API keys or JWTs replace it.
+//! Callers authenticate with an API key (`Authorization: Bearer ...`). The key maps to a user id
+//! and groups held server-side; the request cannot choose its own groups. Order of checks:
+//! authentication, rate limit, body validation, concurrency limit.
+
+pub mod auth;
+mod ratelimit;
+
+pub use auth::{AuthError, KeyStore};
+pub use ratelimit::RateLimiter;
 
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use futures::{Stream, StreamExt};
+use metrics_exporter_prometheus::PrometheusHandle;
 use rag_agent::{Agent, AgentError, AgentEvent};
-use rag_core::Principal;
 use serde::Deserialize;
 use serde_json::json;
 use std::convert::Infallible;
 use std::sync::Arc;
-use std::time::Duration;
-
-/// Header carrying the caller's groups, comma separated. Development only.
-pub const GROUPS_HEADER: &str = "x-rag-groups";
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
 
 const MAX_BODY_BYTES: usize = 16 * 1024;
 const MAX_QUESTION_CHARS: usize = 2000;
-const MAX_GROUPS: usize = 32;
-const MAX_GROUP_CHARS: usize = 64;
+
+/// Optional prices, to turn token counts into a cost counter. Zero means "unknown".
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Prices {
+    pub input_per_million_usd: f64,
+    pub output_per_million_usd: f64,
+}
 
 pub struct AppState {
     pub agent: Agent,
+    pub keys: KeyStore,
+    pub limiter: RateLimiter,
+    /// Limits queries in flight across all callers.
+    pub concurrency: Arc<Semaphore>,
+    /// Prometheus renderer; `/metrics` exists only with a handle and a token.
+    pub metrics: Option<PrometheusHandle>,
+    pub metrics_token: Option<String>,
+    pub prices: Prices,
 }
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/metrics", get(metrics_endpoint))
         .route("/query", post(query))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .with_state(state)
@@ -49,38 +67,63 @@ struct QueryRequest {
     question: String,
 }
 
-struct ApiError(StatusCode, String);
+struct ApiError {
+    status: StatusCode,
+    message: String,
+    headers: Vec<(header::HeaderName, HeaderValue)>,
+}
+
+impl ApiError {
+    fn new(status: StatusCode, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            message: message.into(),
+            headers: Vec::new(),
+        }
+    }
+}
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.0, axum::Json(json!({ "error": self.1 }))).into_response()
+        let mut resp = (self.status, axum::Json(json!({ "error": self.message }))).into_response();
+        for (k, v) in self.headers {
+            resp.headers_mut().insert(k, v);
+        }
+        resp
     }
 }
 
-fn bad_request(msg: impl Into<String>) -> ApiError {
-    ApiError(StatusCode::BAD_REQUEST, msg.into())
+fn unauthorized() -> ApiError {
+    metrics::counter!("rag_auth_failures_total").increment(1);
+    let mut e = ApiError::new(StatusCode::UNAUTHORIZED, "missing or invalid API key");
+    e.headers
+        .push((header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer")));
+    e
 }
 
-/// Fails closed: a missing or empty header is an error, never "all groups" or "no filter".
-fn groups_from(headers: &HeaderMap) -> Result<Vec<String>, ApiError> {
-    let raw = headers
-        .get(GROUPS_HEADER)
-        .ok_or_else(|| bad_request(format!("missing `{GROUPS_HEADER}` header")))?
-        .to_str()
-        .map_err(|_| bad_request(format!("`{GROUPS_HEADER}` must be ASCII")))?;
-    let groups: Vec<String> = raw
-        .split(',')
-        .map(str::trim)
-        .filter(|g| !g.is_empty())
-        .map(str::to_owned)
-        .collect();
-    if groups.is_empty() {
-        return Err(bad_request(format!("`{GROUPS_HEADER}` lists no groups")));
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (scheme, token) = value.split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then_some(token.trim())
+}
+
+async fn metrics_endpoint(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let (Some(handle), Some(expected)) = (&state.metrics, &state.metrics_token) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    // Same digest comparison as API keys, so the check is constant time.
+    let ok = bearer(&headers)
+        .is_some_and(|t| blake3::hash(t.as_bytes()) == blake3::hash(expected.as_bytes()));
+    if !ok {
+        return unauthorized().into_response();
     }
-    if groups.len() > MAX_GROUPS || groups.iter().any(|g| g.len() > MAX_GROUP_CHARS) {
-        return Err(bad_request(format!("`{GROUPS_HEADER}` is too large")));
-    }
-    Ok(groups)
+    (
+        [(header::CONTENT_TYPE, "text/plain; version=0.0.4")],
+        handle.render(),
+    )
+        .into_response()
 }
 
 async fn query(
@@ -88,28 +131,108 @@ async fn query(
     headers: HeaderMap,
     body: Result<axum::Json<QueryRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiError> {
-    let groups = groups_from(&headers)?;
-    let axum::Json(req) = body.map_err(|e| ApiError(e.status(), e.body_text()))?;
-    let question = req.question.trim().to_owned();
-    if question.is_empty() {
-        return Err(bad_request("`question` must not be empty"));
-    }
-    if question.chars().count() > MAX_QUESTION_CHARS {
-        return Err(bad_request(format!(
-            "`question` must be at most {MAX_QUESTION_CHARS} characters"
-        )));
+    let principal = bearer(&headers)
+        .and_then(|k| state.keys.authenticate(k))
+        .ok_or_else(unauthorized)?;
+
+    if let Err(wait) = state.limiter.check(&principal.id) {
+        metrics::counter!("rag_rate_limited_total").increment(1);
+        let secs = wait.as_secs().max(1);
+        let mut e = ApiError::new(StatusCode::TOO_MANY_REQUESTS, "rate limit exceeded");
+        if let Ok(v) = HeaderValue::from_str(&secs.to_string()) {
+            e.headers.push((header::RETRY_AFTER, v));
+        }
+        return Err(e);
     }
 
-    tracing::info!(groups = groups.len(), "query started");
-    let principal = Principal {
-        id: "dev".into(),
-        groups,
-    };
-    let events = state
-        .agent
-        .run(question, principal)
-        .map(|item| Ok(to_sse(item)));
+    let axum::Json(req) = body.map_err(|e| ApiError::new(e.status(), e.body_text()))?;
+    let question = req.question.trim().to_owned();
+    if question.is_empty() {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "`question` must not be empty",
+        ));
+    }
+    if question.chars().count() > MAX_QUESTION_CHARS {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            format!("`question` must be at most {MAX_QUESTION_CHARS} characters"),
+        ));
+    }
+
+    let permit = Arc::clone(&state.concurrency)
+        .try_acquire_owned()
+        .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "server is busy"))?;
+
+    tracing::info!(user = %principal.id, groups = principal.groups.len(), "query started");
+    let prices = state.prices;
+    let mut watch = Watch::new();
+    let events = state.agent.run(question, principal).map(move |item| {
+        // The permit lives as long as this closure, so it is released when the stream ends
+        // or is dropped by a disconnect.
+        let _held = &permit;
+        watch.observe(&item, prices);
+        Ok(to_sse(item))
+    });
     Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
+}
+
+/// Records request-level metrics. If the stream is dropped before it finished, the request is
+/// counted as cancelled.
+struct Watch {
+    started: Instant,
+    first_token: bool,
+    finished: bool,
+}
+
+impl Watch {
+    fn new() -> Self {
+        Self {
+            started: Instant::now(),
+            first_token: false,
+            finished: false,
+        }
+    }
+
+    fn observe(&mut self, item: &Result<AgentEvent, AgentError>, prices: Prices) {
+        match item {
+            Ok(AgentEvent::Token(_)) if !self.first_token => {
+                self.first_token = true;
+                metrics::histogram!("rag_time_to_first_token_seconds")
+                    .record(self.started.elapsed().as_secs_f64());
+            }
+            Ok(AgentEvent::Done { stop, usage, .. }) => {
+                self.finish(&format!("{stop:?}").to_lowercase());
+                metrics::counter!("rag_llm_tokens_total", "kind" => "prompt")
+                    .increment(u64::from(usage.prompt_tokens));
+                metrics::counter!("rag_llm_tokens_total", "kind" => "completion")
+                    .increment(u64::from(usage.completion_tokens));
+                let micro = f64::from(usage.prompt_tokens) * prices.input_per_million_usd
+                    + f64::from(usage.completion_tokens) * prices.output_per_million_usd;
+                if micro > 0.0 {
+                    // Dollars per million tokens times tokens equals micro-dollars.
+                    metrics::counter!("rag_llm_cost_microusd_total")
+                        .increment(micro.round() as u64);
+                }
+            }
+            Err(_) => self.finish("error"),
+            _ => {}
+        }
+    }
+
+    fn finish(&mut self, outcome: &str) {
+        self.finished = true;
+        metrics::counter!("rag_requests_total", "outcome" => outcome.to_owned()).increment(1);
+        metrics::histogram!("rag_request_seconds").record(self.started.elapsed().as_secs_f64());
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.finish("cancelled");
+        }
+    }
 }
 
 fn to_sse(item: Result<AgentEvent, AgentError>) -> Event {

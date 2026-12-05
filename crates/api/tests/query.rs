@@ -8,7 +8,7 @@ use bytes::Bytes;
 use futures::future::BoxFuture;
 use futures::{StreamExt, stream};
 use rag_agent::{Agent, AgentConfig, Search, SearchError};
-use rag_api::{AppState, router};
+use rag_api::{AppState, KeyStore, Prices, RateLimiter, router};
 use rag_core::{ChunkId, DocumentId, Hit, Query};
 use rag_llm::OpenAiCompatible;
 use std::convert::Infallible;
@@ -16,27 +16,35 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-struct OneHit;
+/// A filtered index: the "policy" chunk is public, the "salaries" chunk needs group `hr`.
+struct TwoDocs;
 
-impl Search for OneHit {
+fn doc(source: &str, text: &str) -> Hit {
+    let doc_id = DocumentId::from_source(source);
+    Hit {
+        chunk_id: ChunkId::new(doc_id, 0),
+        doc_id,
+        source: source.into(),
+        title: None,
+        section: Some("Section".into()),
+        page: None,
+        text: text.into(),
+        score: 1.0,
+    }
+}
+
+impl Search for TwoDocs {
     fn search<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Vec<Hit>, SearchError>> {
-        // Only chunks of groups the caller sent may be returned; mimic a filtered index.
-        let allowed = query.principal.groups.iter().any(|g| g == "public");
+        let groups = query.principal.groups.clone();
         Box::pin(async move {
-            if !allowed {
-                return Ok(vec![]);
+            let mut hits = Vec::new();
+            if groups.iter().any(|g| g == "public") {
+                hits.push(doc("policy.md", "Refunds are issued within 14 days."));
             }
-            let doc_id = DocumentId::from_source("policy.md");
-            Ok(vec![Hit {
-                chunk_id: ChunkId::new(doc_id, 0),
-                doc_id,
-                source: "policy.md".into(),
-                title: None,
-                section: Some("Refunds".into()),
-                page: None,
-                text: "Refunds are issued within 14 days.".into(),
-                score: 1.0,
-            }])
+            if groups.iter().any(|g| g == "hr") {
+                hits.push(doc("salaries.md", "The CEO earns 1,000,000."));
+            }
+            Ok(hits)
         })
     }
 }
@@ -48,10 +56,58 @@ async fn spawn(app: Router) -> String {
     format!("http://{addr}")
 }
 
-async fn api_over(llm_url: &str) -> String {
+struct TestApi {
+    url: String,
+    public_key: String,
+    hr_key: String,
+}
+
+fn key_dir() -> std::path::PathBuf {
+    std::env::temp_dir()
+        .join(format!("rag-rs-api-test-{}", std::process::id()))
+        .join(format!("{:?}", std::thread::current().id()).replace(['(', ')'], ""))
+        .join("keys.json")
+}
+
+async fn api_with(llm_url: &str, tweak: impl FnOnce(&mut AppState)) -> TestApi {
+    let path = key_dir();
+    let _ = std::fs::remove_file(&path);
+    let public_key = rag_api::auth::add_key(&path, "pat", &["public".into()]).unwrap();
+    let hr_key = rag_api::auth::add_key(&path, "hana", &["public".into(), "hr".into()]).unwrap();
     let provider = OpenAiCompatible::new("mock", llm_url, None, "m").unwrap();
-    let agent = Agent::new(Arc::new(provider), Arc::new(OneHit), AgentConfig::default());
-    spawn(router(Arc::new(AppState { agent }))).await
+    let mut state = AppState {
+        agent: Agent::new(
+            Arc::new(provider),
+            Arc::new(TwoDocs),
+            AgentConfig::default(),
+        ),
+        keys: KeyStore::load(&path).unwrap(),
+        limiter: RateLimiter::new(6000, 1000),
+        concurrency: Arc::new(tokio::sync::Semaphore::new(8)),
+        metrics: None,
+        metrics_token: None,
+        prices: Prices::default(),
+    };
+    tweak(&mut state);
+    TestApi {
+        url: spawn(router(Arc::new(state))).await,
+        public_key,
+        hr_key,
+    }
+}
+
+async fn api_over(llm_url: &str) -> TestApi {
+    api_with(llm_url, |_| {}).await
+}
+
+async fn ask(api: &TestApi, key: &str, question: &str) -> reqwest::Response {
+    reqwest::Client::new()
+        .post(format!("{}/query", api.url))
+        .bearer_auth(key)
+        .json(&serde_json::json!({ "question": question }))
+        .send()
+        .await
+        .unwrap()
 }
 
 fn chunk(content: &str) -> String {
@@ -61,32 +117,32 @@ fn chunk(content: &str) -> String {
     )
 }
 
-#[tokio::test]
-async fn streams_a_cited_answer_over_sse() {
-    let body = format!(
-        "{}{}{}{}",
-        chunk("Refunds take 14 days "),
-        chunk("[1]."),
-        "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
-        "data: [DONE]\n\n"
-    );
-    let llm = spawn(Router::new().route(
+fn sse_llm(text_chunks: &[&str]) -> Router {
+    let mut body = String::new();
+    for c in text_chunks {
+        body.push_str(&chunk(c));
+    }
+    body.push_str("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
+    Router::new().route(
         "/chat/completions",
         post(move || {
             let body = body.clone();
             async move { ([("content-type", "text/event-stream")], body) }
         }),
-    ))
-    .await;
-    let api = api_over(&llm).await;
+    )
+}
 
-    let resp = reqwest::Client::new()
-        .post(format!("{api}/query"))
-        .header("x-rag-groups", "public")
-        .json(&serde_json::json!({"question": "How long do refunds take?"}))
-        .send()
-        .await
-        .unwrap();
+fn event_names(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|l| l.strip_prefix("event: "))
+        .collect()
+}
+
+#[tokio::test]
+async fn streams_a_cited_answer_over_sse() {
+    let llm = spawn(sse_llm(&["Refunds take 14 days ", "[1]."])).await;
+    let api = api_over(&llm).await;
+    let resp = ask(&api, &api.public_key, "How long do refunds take?").await;
     assert_eq!(resp.status(), 200);
     assert!(
         resp.headers()["content-type"]
@@ -95,11 +151,7 @@ async fn streams_a_cited_answer_over_sse() {
             .starts_with("text/event-stream")
     );
     let text = resp.text().await.unwrap();
-
-    let names: Vec<&str> = text
-        .lines()
-        .filter_map(|l| l.strip_prefix("event: "))
-        .collect();
+    let names = event_names(&text);
     assert_eq!(names.first(), Some(&"sources"), "{text}");
     assert!(names.contains(&"token"));
     assert_eq!(&names[names.len() - 2..], ["citations", "done"], "{text}");
@@ -115,51 +167,155 @@ async fn streams_a_cited_answer_over_sse() {
 }
 
 #[tokio::test]
-async fn rejects_missing_groups_and_bad_bodies() {
+async fn a_caller_without_the_group_never_gets_the_chunk_even_if_the_model_cites_it() {
+    // The model (mock) cites [2], which would be salaries.md for an hr caller.
+    let llm = spawn(sse_llm(&["Everyone is paid fairly [1][2]."])).await;
+    let api = api_over(&llm).await;
+
+    let text = ask(&api, &api.public_key, "what does the CEO earn")
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        !text.contains("salaries.md"),
+        "restricted source leaked: {text}"
+    );
+    assert!(
+        !text.contains("1,000,000"),
+        "restricted text leaked: {text}"
+    );
+    let citations = text
+        .lines()
+        .skip_while(|l| *l != "event: citations")
+        .nth(1)
+        .unwrap();
+    assert!(citations.contains("\"invalid_markers\":1"), "{citations}");
+
+    // The same question with the group does see (and may cite) it.
+    let text = ask(&api, &api.hr_key, "what does the CEO earn")
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(text.contains("salaries.md"), "{text}");
+}
+
+#[tokio::test]
+async fn rejects_missing_wrong_and_malformed_credentials() {
     let api = api_over("http://127.0.0.1:9").await;
     let c = reqwest::Client::new();
-    let q = |groups: Option<&str>, body: serde_json::Value| {
-        let mut r = c.post(format!("{api}/query")).json(&body);
-        if let Some(g) = groups {
-            r = r.header("x-rag-groups", g);
-        }
-        r.send()
+    let body = serde_json::json!({"question": "hi"});
+
+    let none = c
+        .post(format!("{}/query", api.url))
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(none.status(), 401);
+    assert_eq!(none.headers()["www-authenticate"], "Bearer");
+    assert_eq!(ask(&api, "rrk_not_a_key", "hi").await.status(), 401);
+    // Groups can no longer be claimed by the caller.
+    let spoof = c
+        .post(format!("{}/query", api.url))
+        .header("x-rag-groups", "public,hr")
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(spoof.status(), 401);
+    let basic = c
+        .post(format!("{}/query", api.url))
+        .header("authorization", format!("Basic {}", api.public_key))
+        .json(&body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(basic.status(), 401);
+}
+
+#[tokio::test]
+async fn validates_bodies_and_limits_size() {
+    let api = api_over("http://127.0.0.1:9").await;
+    let post = |body: serde_json::Value| {
+        reqwest::Client::new()
+            .post(format!("{}/query", api.url))
+            .bearer_auth(&api.public_key)
+            .json(&body)
+            .send()
     };
-    let ok = serde_json::json!({"question": "hi"});
     assert_eq!(
-        q(None, ok.clone()).await.unwrap().status(),
-        400,
-        "no header must fail closed"
-    );
-    assert_eq!(q(Some(" , "), ok.clone()).await.unwrap().status(), 400);
-    assert_eq!(
-        q(Some("public"), serde_json::json!({"question": "  "}))
+        post(serde_json::json!({"question": "  "}))
             .await
             .unwrap()
             .status(),
         400
     );
     assert_eq!(
-        q(
-            Some("public"),
-            serde_json::json!({"question": "x", "extra": 1})
-        )
-        .await
-        .unwrap()
-        .status(),
-        422
-    );
-    let huge = serde_json::json!({"question": "x".repeat(20_000)});
-    assert_eq!(q(Some("public"), huge).await.unwrap().status(), 413);
-    assert_eq!(
-        c.get(format!("{api}/health"))
-            .send()
+        post(serde_json::json!({"question": "x", "extra": 1}))
             .await
             .unwrap()
-            .text()
+            .status(),
+        422
+    );
+    assert_eq!(
+        post(serde_json::json!({"question": "x".repeat(3000)}))
             .await
-            .unwrap(),
-        "ok"
+            .unwrap()
+            .status(),
+        400
+    );
+    assert_eq!(
+        post(serde_json::json!({"question": "x".repeat(20_000)}))
+            .await
+            .unwrap()
+            .status(),
+        413
+    );
+    let health = reqwest::get(format!("{}/health", api.url)).await.unwrap();
+    assert_eq!(health.text().await.unwrap(), "ok");
+}
+
+#[tokio::test]
+async fn rate_limits_per_key_with_retry_after() {
+    let llm = spawn(sse_llm(&["ok"])).await;
+    let api = api_with(&llm, |s| s.limiter = RateLimiter::new(1, 2)).await;
+    assert_eq!(ask(&api, &api.public_key, "a").await.status(), 200);
+    assert_eq!(ask(&api, &api.public_key, "b").await.status(), 200);
+    let limited = ask(&api, &api.public_key, "c").await;
+    assert_eq!(limited.status(), 429);
+    assert!(limited.headers().contains_key("retry-after"));
+    // Another caller has its own bucket.
+    assert_eq!(ask(&api, &api.hr_key, "d").await.status(), 200);
+}
+
+#[tokio::test]
+async fn busy_server_answers_503_and_frees_the_slot_after_disconnect() {
+    let stop = Arc::new(AtomicBool::new(false));
+    let llm = spawn(hanging_llm(stop.clone())).await;
+    let api = api_with(&llm, |s| {
+        s.concurrency = Arc::new(tokio::sync::Semaphore::new(1))
+    })
+    .await;
+
+    let first = ask(&api, &api.public_key, "one").await;
+    let mut body = first.bytes_stream();
+    body.next().await.unwrap().unwrap(); // the slot is now held
+    assert_eq!(ask(&api, &api.hr_key, "two").await.status(), 503);
+
+    drop(body);
+    let mut freed = false;
+    for _ in 0..50 {
+        if ask(&api, &api.hr_key, "three").await.status() == 200 {
+            freed = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(
+        freed,
+        "the concurrency slot was not released after the client left"
     );
 }
 
@@ -177,20 +333,59 @@ async fn upstream_failure_becomes_a_generic_error_event() {
     ))
     .await;
     let api = api_over(&llm).await;
-    let text = reqwest::Client::new()
-        .post(format!("{api}/query"))
-        .header("x-rag-groups", "public")
-        .json(&serde_json::json!({"question": "hi"}))
-        .send()
-        .await
-        .unwrap()
-        .text()
-        .await
-        .unwrap();
+    let text = ask(&api, &api.public_key, "hi").await.text().await.unwrap();
     assert!(text.contains("event: error"), "{text}");
     assert!(
         !text.contains("secret-detail"),
         "upstream body must not reach the client: {text}"
+    );
+}
+
+#[tokio::test]
+async fn metrics_endpoint_needs_its_own_token() {
+    let llm = spawn(sse_llm(&["ok [1]"])).await;
+    let handle = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+    let render = handle.handle();
+    metrics::set_global_recorder(handle).ok();
+    let api = api_with(&llm, |s| {
+        s.metrics = Some(render);
+        s.metrics_token = Some("scrape-me".into());
+    })
+    .await;
+    ask(&api, &api.public_key, "q").await.text().await.unwrap();
+
+    let c = reqwest::Client::new();
+    let url = format!("{}/metrics", api.url);
+    assert_eq!(c.get(&url).send().await.unwrap().status(), 401);
+    // An API key is not the metrics token.
+    assert_eq!(
+        c.get(&url)
+            .bearer_auth(&api.public_key)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        401
+    );
+    let ok = c.get(&url).bearer_auth("scrape-me").send().await.unwrap();
+    assert_eq!(ok.status(), 200);
+    let text = ok.text().await.unwrap();
+    assert!(text.contains("rag_requests_total"), "{text}");
+    assert!(
+        text.contains("rag_llm_tokens_total") || text.contains("rag_request_seconds"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn metrics_endpoint_is_off_without_a_token() {
+    let api = api_over("http://127.0.0.1:9").await;
+    assert_eq!(
+        reqwest::get(format!("{}/metrics", api.url))
+            .await
+            .unwrap()
+            .status(),
+        404
     );
 }
 
@@ -201,18 +396,14 @@ impl Drop for DropFlag {
     }
 }
 
-/// The done-when criterion: killing the client stops the LLM call.
-#[tokio::test]
-async fn client_disconnect_cancels_the_upstream_llm_request() {
-    let llm_stopped = Arc::new(AtomicBool::new(false));
-    let flag = llm_stopped.clone();
-    let llm = spawn(Router::new().route(
+/// A model that sends one token and then never finishes; `flag` is set when its stream drops.
+fn hanging_llm(flag: Arc<AtomicBool>) -> Router {
+    Router::new().route(
         "/chat/completions",
         post(move || {
             let guard = DropFlag(flag.clone());
             async move {
                 let first = Bytes::from(chunk("Refunds "));
-                // One token, then the model "keeps thinking" forever.
                 let body = stream::once(async move { Ok::<_, Infallible>(first) }).chain(
                     stream::unfold(guard, |g| async move {
                         futures::future::pending::<()>().await;
@@ -225,19 +416,18 @@ async fn client_disconnect_cancels_the_upstream_llm_request() {
                 )
             }
         }),
-    ))
-    .await;
+    )
+}
+
+/// The done-when criterion: killing the client stops the LLM call.
+#[tokio::test]
+async fn client_disconnect_cancels_the_upstream_llm_request() {
+    let llm_stopped = Arc::new(AtomicBool::new(false));
+    let llm = spawn(hanging_llm(llm_stopped.clone())).await;
     let api = api_over(&llm).await;
 
-    let resp = reqwest::Client::new()
-        .post(format!("{api}/query"))
-        .header("x-rag-groups", "public")
-        .json(&serde_json::json!({"question": "refunds"}))
-        .send()
-        .await
-        .unwrap();
+    let resp = ask(&api, &api.public_key, "refunds").await;
     let mut body = resp.bytes_stream();
-    // Read until the first token arrives, so the LLM call is definitely in flight.
     let mut seen = String::new();
     while !seen.contains("event: token") {
         let b = body.next().await.expect("stream ended early").unwrap();
@@ -248,7 +438,7 @@ async fn client_disconnect_cancels_the_upstream_llm_request() {
         "LLM call should still be running"
     );
 
-    drop(body); // the client goes away
+    drop(body);
 
     let mut stopped = false;
     for _ in 0..50 {
