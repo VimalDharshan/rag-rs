@@ -39,10 +39,9 @@ pub fn load(path: &Path, kind: SourceKind, bytes: &[u8]) -> Result<LoadedDocumen
         .unwrap_or(text)
         .replace("\r\n", "\n");
 
-    let (front, body) = match kind {
-        SourceKind::Markdown => split_front_matter(&text),
-        SourceKind::PlainText => (FrontMatter::default(), text.as_str()),
-    };
+    // Both formats may start with a front matter block, so access control can be declared on
+    // plain text files too.
+    let (front, body) = split_front_matter(&text);
     let title = front.title.or_else(|| match kind {
         SourceKind::Markdown => first_h1(body),
         SourceKind::PlainText => None,
@@ -173,6 +172,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(d.body, "one\ntwo");
+    }
+
+    #[test]
+    fn plain_text_front_matter_is_honoured() {
+        let d = load(
+            &PathBuf::from("a.txt"),
+            SourceKind::PlainText,
+            b"---
+acl: engineering
+---
+secret notes",
+        )
+        .unwrap();
+        assert_eq!(d.acl_groups, Some(vec!["engineering".into()]));
+        assert_eq!(d.body, "secret notes");
     }
 
     #[test]
