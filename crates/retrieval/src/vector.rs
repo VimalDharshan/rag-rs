@@ -55,6 +55,14 @@ impl QdrantStore {
         })
     }
 
+    pub(crate) fn client(&self) -> &Qdrant {
+        &self.client
+    }
+
+    pub(crate) fn collection(&self) -> &str {
+        &self.collection
+    }
+
     fn payload(chunk: &Chunk) -> Result<Payload, StoreError> {
         let m = &chunk.meta;
         Payload::try_from(json!({

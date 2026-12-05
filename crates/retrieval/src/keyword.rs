@@ -2,8 +2,46 @@ use crate::StoreError;
 use rag_core::{Chunk, DocumentId};
 use std::path::Path;
 use tantivy::directory::MmapDirectory;
-use tantivy::schema::{Field, INDEXED, STORED, STRING, Schema, TEXT};
+use tantivy::schema::{
+    Field, INDEXED, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing, TextOptions,
+};
+use tantivy::tokenizer::{
+    Language, LowerCaser, SimpleTokenizer, Stemmer, StopWordFilter, TextAnalyzer,
+};
 use tantivy::{Index, IndexWriter, ReloadPolicy, TantivyDocument, Term};
+
+/// Name of the analyzer used for searchable text: lowercase, split on non-alphanumerics, drop
+/// English stop words, English stemming ("refunds" and "refund" share a term).
+///
+/// Stop words matter for questions: without removing them, "what" and "is" match the short
+/// title and section fields (where they are rare) and outrank the chunks that answer the
+/// question.
+pub(crate) const TEXT_ANALYZER: &str = "en_stem";
+
+/// Tokenizers are not stored in the index, so every opener must register them.
+pub(crate) fn register_tokenizers(index: &Index) {
+    let builder = TextAnalyzer::builder(SimpleTokenizer::default())
+        .filter(LowerCaser)
+        .dynamic();
+    let builder = match StopWordFilter::new(Language::English) {
+        Some(stop) => builder.filter_dynamic(stop),
+        None => builder,
+    };
+    let analyzer = builder
+        .filter_dynamic(Stemmer::new(Language::English))
+        .build();
+    index.tokenizers().register(TEXT_ANALYZER, analyzer);
+}
+
+fn searchable_text() -> TextOptions {
+    TextOptions::default()
+        .set_indexing_options(
+            TextFieldIndexing::default()
+                .set_tokenizer(TEXT_ANALYZER)
+                .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+        )
+        .set_stored()
+}
 
 /// Write side of the keyword (BM25) index.
 pub trait KeywordWriter {
@@ -38,13 +76,13 @@ pub fn build_schema() -> (Schema, Fields) {
         doc_id: b.add_text_field("doc_id", STRING | STORED),
         chunk_index: b.add_u64_field("chunk_index", INDEXED | STORED),
         source: b.add_text_field("source", STRING | STORED),
-        title: b.add_text_field("title", TEXT | STORED),
-        section: b.add_text_field("section", TEXT | STORED),
+        title: b.add_text_field("title", searchable_text()),
+        section: b.add_text_field("section", searchable_text()),
         page: b.add_u64_field("page", INDEXED | STORED),
         // Raw (untokenized) so a group name matches exactly; multi-valued.
         acl_groups: b.add_text_field("acl_groups", STRING | STORED),
         content_hash: b.add_text_field("content_hash", STRING | STORED),
-        text: b.add_text_field("text", TEXT | STORED),
+        text: b.add_text_field("text", searchable_text()),
     };
     (b.build(), fields)
 }
@@ -67,6 +105,7 @@ impl TantivyWriter {
         let (schema, fields) = build_schema();
         let index =
             Index::open_or_create(MmapDirectory::open(dir).map_err(err)?, schema).map_err(err)?;
+        register_tokenizers(&index);
         let writer = index.writer(50_000_000).map_err(err)?;
         Ok(Self {
             index,
