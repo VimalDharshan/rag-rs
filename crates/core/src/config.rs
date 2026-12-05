@@ -35,6 +35,8 @@ pub struct Settings {
     pub data_dir: PathBuf,
     /// fastembed model name, for example `BGESmallENV15`.
     pub embed_model: String,
+    /// fastembed reranker model name, or `none` to disable reranking.
+    pub rerank_model: String,
     /// Unit for `chunk_size` and `chunk_overlap`.
     pub chunk_unit: ChunkUnit,
     /// Maximum chunk size, in `chunk_unit`s.
@@ -54,6 +56,7 @@ impl Default for Settings {
             database_url: "postgres://rag_rs:rag_rs@localhost:5432/rag_rs".into(),
             data_dir: PathBuf::from("./data"),
             embed_model: "BGESmallENV15".into(),
+            rerank_model: "JINARerankerV1TurboEn".into(),
             // Starting point, not a tuned value: measure with the eval harness.
             chunk_unit: ChunkUnit::Tokens,
             chunk_size: 256,

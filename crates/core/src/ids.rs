@@ -21,6 +21,13 @@ impl DocumentId {
     }
 }
 
+impl DocumentId {
+    /// Parses the hyphenated form produced by `Display`.
+    pub fn parse(s: &str) -> Option<Self> {
+        Uuid::parse_str(s).ok().map(Self)
+    }
+}
+
 impl fmt::Display for DocumentId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
@@ -38,6 +45,13 @@ impl ChunkId {
         let mut name = doc.0.as_bytes().to_vec();
         name.extend_from_slice(&index.to_be_bytes());
         Self(Uuid::new_v5(&NAMESPACE, &name))
+    }
+}
+
+impl ChunkId {
+    /// Parses the hyphenated form produced by `Display`.
+    pub fn parse(s: &str) -> Option<Self> {
+        Uuid::parse_str(s).ok().map(Self)
     }
 }
 

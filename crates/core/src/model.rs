@@ -52,6 +52,32 @@ pub struct Query {
     pub principal: Principal,
 }
 
+/// One retrieved chunk with its score. Scores from different stages (cosine, BM25, RRF,
+/// reranker) are not comparable with each other; only the order within one result list matters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Hit {
+    pub chunk_id: ChunkId,
+    pub doc_id: DocumentId,
+    pub source: String,
+    pub title: Option<String>,
+    pub section: Option<String>,
+    pub page: Option<u32>,
+    pub text: String,
+    pub score: f32,
+}
+
+impl Hit {
+    pub fn citation(&self) -> Citation {
+        Citation {
+            chunk_id: self.chunk_id,
+            doc_id: self.doc_id,
+            source: self.source.clone(),
+            section: self.section.clone(),
+            page: self.page,
+        }
+    }
+}
+
 /// A reference from an answer back to the chunk that supports it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Citation {

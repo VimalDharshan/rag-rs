@@ -9,4 +9,4 @@ pub mod telemetry;
 pub use config::{ChunkUnit, LogFormat, Settings};
 pub use error::CoreError;
 pub use ids::{ChunkId, DocumentId};
-pub use model::{Chunk, ChunkMeta, Citation, Document, Principal, Query};
+pub use model::{Chunk, ChunkMeta, Citation, Document, Hit, Principal, Query};
