@@ -4,8 +4,8 @@ A document question-answering system in Rust, built in phases: hybrid retrieval 
 keyword), permissions-aware search, cited streaming answers, tracing and an evaluation harness.
 
 Status: early. Ingestion, indexing, search (vector, BM25, hybrid, reranked) with in-query
-permissions, and an evaluation harness work. Answer generation, streaming, the HTTP API,
-authentication and observability do not exist yet.
+permissions, an evaluation harness, and a streaming `/query` endpoint with cited answers work.
+Authentication, metrics and the knowledge graph do not exist yet.
 
 ## What works today
 
@@ -36,6 +36,26 @@ sees nothing.
 `rag-rs eval` runs `eval/golden_questions.jsonl` through all four modes and writes
 `eval/report.md` and `eval/report.json`.
 
+`rag-rs serve` starts an HTTP server:
+
+- `POST /query` with `{"question": "..."}` streams server-sent events: `sources` (numbered
+  chunks put in the prompt), `token` (answer text), `tool_call` (the model searched again),
+  `citations` (only the sources the answer actually cites, validated against the numbers that
+  were provided), `done` (stop reason, steps, token counts) or `error`.
+- Retrieved text goes into the prompt inside escaped `<source>` elements, and the system prompt
+  tells the model to treat it as data. This lowers the risk of prompt injection; it does not
+  remove it, and there are no injection tests in the eval set yet.
+- The model may call one typed tool, `search_documents`, whose arguments are validated against
+  a schema derived from the Rust type. The loop is bounded by steps, completion tokens and
+  wall-clock time, and the last step offers no tools.
+- Model backends sit behind a `Provider` trait: any OpenAI-compatible chat API (the default
+  base URL is Gemini's) and Ollama's native API. Each has a first-event timeout, an idle
+  timeout and retries with backoff; a failing backend falls back to the next.
+- When the client disconnects, the upstream model request is dropped too.
+- Callers state their groups in an `x-rag-groups` header. This is a development stand-in for
+  authentication: anyone who can reach the port can claim any group, so the server binds to
+  loopback by default. A missing header is an error, not "no filter".
+
 ## Quickstart
 
 Requires Rust (stable, edition 2024) and Docker.
@@ -47,6 +67,22 @@ cargo run --release -p rag-rs -- ingest ./eval/corpus   # second run: nothing to
 cargo run --release -p rag-rs -- search "how do I share state between threads" --mode hybrid
 cargo run --release -p rag-rs -- eval
 ```
+
+To serve answers, pick a model and give it a key (environment variables shown; PowerShell):
+
+```powershell
+$env:RAGRS_LLM_HOSTED_MODEL = "gemini-3.5-flash-lite"   # any model id the API serves
+$env:GEMINI_API_KEY = "<your key>"                      # read for Google hosts when no RAGRS key is set
+cargo run --release -p rag-rs -- serve
+```
+
+```powershell
+curl.exe -N -H "x-rag-groups: public" -H "content-type: application/json" `
+  -d '{"question":"What does Rust do about null references?"}' http://127.0.0.1:8080/query
+```
+
+Model names change often and there is deliberately no default. For a local model set
+`RAGRS_LLM_OLLAMA_MODEL` instead of (or as well as, as the fallback) the hosted one.
 
 The first run downloads the embedding model (and, for search, the reranker) from Hugging Face
 into `data/models`. Ingesting the 117-document sample corpus took about 4 minutes on the
@@ -101,6 +137,14 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_RERANK_MODEL` | `JINARerankerV1TurboEn` (`none` disables reranking) |
 | `RAGRS_CHUNK_UNIT` | `tokens` (or `chars`; `hash` embedder needs `chars`) |
 | `RAGRS_CHUNK_SIZE` / `RAGRS_CHUNK_OVERLAP` | `256` / `32` (in the chosen unit) |
+| `RAGRS_BIND_ADDR` | `127.0.0.1:8080` |
+| `RAGRS_LLM_HOSTED_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `RAGRS_LLM_HOSTED_MODEL` / `RAGRS_LLM_HOSTED_API_KEY` | empty (backend disabled without a model); key falls back to `GEMINI_API_KEY` for Google hosts |
+| `RAGRS_LLM_OLLAMA_URL` / `RAGRS_LLM_OLLAMA_MODEL` | `http://localhost:11434` / empty (disabled) |
+| `RAGRS_LLM_FIRST_EVENT_TIMEOUT_SECS` / `RAGRS_LLM_IDLE_TIMEOUT_SECS` / `RAGRS_LLM_MAX_RETRIES` | `30` / `30` / `2` |
+| `RAGRS_AGENT_MAX_STEPS` / `RAGRS_AGENT_MAX_SECONDS` | `3` / `90` |
+| `RAGRS_AGENT_MAX_OUTPUT_TOKENS` / `RAGRS_AGENT_MAX_TOTAL_TOKENS` | `1024` / `4096` |
+| `RAGRS_CONTEXT_TOKEN_BUDGET` | `3000` (estimated at four characters per token) |
 | `RAGRS_LOG_LEVEL` / `RAGRS_LOG_FORMAT` | `info` / `text` (or `json`) |
 
 ## Layout
@@ -111,6 +155,9 @@ crates/embed       Embedder and Reranker traits, fastembed implementations, offl
 crates/retrieval   Qdrant and tantivy schemas, writers and searchers, RRF fusion, retriever
 crates/ingest      loaders, chunker, manifest, ingest pipeline
 crates/eval        golden-question loader, metrics, report
+crates/llm         Provider trait, OpenAI-compatible and Ollama backends, retry, timeouts, fallback
+crates/agent       context budget, prompt, typed tool, bounded loop, citation extraction
+crates/api         axum server: /query (SSE), /health
 crates/cli         the `rag-rs` binary
 eval/              sample corpus, golden questions, latest report
 docker/            docker-compose.yml for Qdrant and Postgres
@@ -131,11 +178,17 @@ docs/              design notes
 ## Limitations
 
 - No PDF or HTML loaders yet.
-- Search results are not yet exposed over HTTP, and nothing generates answers yet.
+- There is no answer-quality evaluation yet: the golden set measures retrieval only, so how
+  often answers are correct and faithfully cited is not measured.
+- The hosted backend was exercised live against Gemini's OpenAI-compatible endpoint. The Ollama
+  backend was only tested against a mock server that speaks its documented wire format.
+- Token counts for the context budget are estimates, not the model's tokenizer.
+- Conversation history is not kept; each request is independent.
 - The BM25 index uses English stemming and stop words only.
 - One corpus root per data directory: source ids are paths relative to the root.
 - Only one ingest can run at a time per data directory (tantivy writer lock).
-- Group membership is supplied by the caller; there is no authentication yet.
+- Group membership is supplied by the caller (`x-rag-groups`); there is no authentication yet,
+  and no rate limiting beyond a request body size limit.
 
 ## Development
 
