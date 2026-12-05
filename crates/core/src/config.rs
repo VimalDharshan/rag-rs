@@ -21,6 +21,36 @@ pub enum ChunkUnit {
     Chars,
 }
 
+/// A string that never appears in `Debug` output or logs.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    /// The raw value. Call only where it is put on the wire.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_empty() {
+            "Secret(unset)"
+        } else {
+            "Secret(***)"
+        })
+    }
+}
+
 /// Runtime configuration. Layers, lowest to highest priority: built-in defaults,
 /// an optional `rag-rs.toml` in the working directory, `RAGRS_*` environment variables.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +76,35 @@ pub struct Settings {
     /// Default `tracing` filter when `RUST_LOG` is unset.
     pub log_level: String,
     pub log_format: LogFormat,
+    /// Address `rag-rs serve` binds. Keep it on loopback until real authentication exists.
+    pub bind_addr: String,
+    /// Base URL of the hosted, OpenAI-compatible chat API. The default is Gemini's.
+    pub llm_hosted_base_url: String,
+    /// API key for the hosted backend. Empty means "read `GEMINI_API_KEY`" for Google hosts.
+    pub llm_hosted_api_key: Secret,
+    /// Hosted model id. Empty disables the hosted backend; there is no default on purpose,
+    /// because model names are retired often.
+    pub llm_hosted_model: String,
+    /// Ollama base URL.
+    pub llm_ollama_url: String,
+    /// Ollama model. Empty disables the local backend.
+    pub llm_ollama_model: String,
+    /// Seconds to wait for the first token of one attempt.
+    pub llm_first_event_timeout_secs: u64,
+    /// Seconds of silence tolerated between streamed events.
+    pub llm_idle_timeout_secs: u64,
+    /// Retries per backend, before moving on to the next one.
+    pub llm_max_retries: u32,
+    /// Hard cap on model/tool round trips per question.
+    pub agent_max_steps: usize,
+    /// Hard cap on wall-clock time per question.
+    pub agent_max_seconds: u64,
+    /// Hard cap on completion tokens requested per model call.
+    pub agent_max_output_tokens: u32,
+    /// Hard cap on completion tokens summed over one question.
+    pub agent_max_total_tokens: u32,
+    /// Token budget for retrieved context in the prompt.
+    pub context_token_budget: usize,
 }
 
 impl Default for Settings {
@@ -63,6 +122,20 @@ impl Default for Settings {
             chunk_overlap: 32,
             log_level: "info".into(),
             log_format: LogFormat::Text,
+            bind_addr: "127.0.0.1:8080".into(),
+            llm_hosted_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".into(),
+            llm_hosted_api_key: Secret::default(),
+            llm_hosted_model: String::new(),
+            llm_ollama_url: "http://localhost:11434".into(),
+            llm_ollama_model: String::new(),
+            llm_first_event_timeout_secs: 30,
+            llm_idle_timeout_secs: 30,
+            llm_max_retries: 2,
+            agent_max_steps: 3,
+            agent_max_seconds: 90,
+            agent_max_output_tokens: 1024,
+            agent_max_total_tokens: 4096,
+            context_token_budget: 3000,
         }
     }
 }
@@ -95,6 +168,23 @@ mod tests {
             assert_eq!(s.qdrant_url, "http://qdrant:6334");
             assert_eq!(s.chunk_size, 500);
             assert_eq!(s.chunk_overlap, 32);
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn secret_is_redacted_in_debug() {
+        let s = Settings {
+            llm_hosted_api_key: Secret::new("topsecret"),
+            ..Settings::default()
+        };
+        assert!(!format!("{s:?}").contains("topsecret"));
+        figment::Jail::expect_with(|jail| {
+            jail.set_env("RAGRS_LLM_HOSTED_API_KEY", "fromenv");
+            assert_eq!(
+                Settings::load().unwrap().llm_hosted_api_key.expose(),
+                "fromenv"
+            );
             Ok(())
         });
     }
