@@ -1,0 +1,23 @@
+[package]
+name = "rag-rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rag-rs"
+path = "src/main.rs"
+
+[dependencies]
+rag-core.workspace = true
+rag-embed.workspace = true
+rag-ingest.workspace = true
+rag-retrieval.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
