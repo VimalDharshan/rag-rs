@@ -1,12 +1,22 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/embed", "crates/retrieval", "crates/ingest", "crates/eval", "crates/cli"]
+members = [
+    "crates/core",
+    "crates/embed",
+    "crates/retrieval",
+    "crates/ingest",
+    "crates/eval",
+    "crates/llm",
+    "crates/agent",
+    "crates/api",
+    "crates/cli",
+]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-rust-version = "1.90"
+rust-version = "1.91"
 
 [workspace.dependencies]
 rag-core = { path = "crates/core" }
@@ -14,8 +24,16 @@ rag-embed = { path = "crates/embed" }
 rag-retrieval = { path = "crates/retrieval" }
 rag-ingest = { path = "crates/ingest" }
 rag-eval = { path = "crates/eval" }
+rag-llm = { path = "crates/llm" }
+rag-agent = { path = "crates/agent" }
+rag-api = { path = "crates/api" }
 
 anyhow = "1"
+async-stream = "0.3"
+axum = "0.8"
+bytes = "1"
+futures = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
 blake3 = "1"
 clap = { version = "4", features = ["derive", "env"] }
 fastembed = "7"
@@ -30,7 +48,7 @@ tempfile = "3"
 text-splitter = { version = "0.33", features = ["markdown", "tokenizers"] }
 tokenizers = { version = "0.23", default-features = false }
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time", "net", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 uuid = { version = "1", features = ["v5", "serde"] }
