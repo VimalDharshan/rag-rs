@@ -1,3 +1,4 @@
+mod safety;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rag_agent::{Agent, AgentConfig, RetrieverSearch};
@@ -64,6 +65,23 @@ enum Command {
         #[arg(long, default_value = "hybrid")]
         mode: Mode,
     },
+    /// Run prompt-injection and permission cases through the full answer pipeline.
+    Safety {
+        #[arg(long, default_value = "eval/safety_cases.jsonl")]
+        cases: PathBuf,
+        #[arg(long, default_value = "eval/safety_report.md")]
+        out: PathBuf,
+        /// Runs per case; model output varies between runs.
+        #[arg(long, default_value_t = 3)]
+        repeats: usize,
+        #[arg(long, default_value = "hybrid")]
+        mode: Mode,
+    },
+    /// Manage API keys for the server.
+    Keys {
+        #[command(subcommand)]
+        action: KeyAction,
+    },
     /// Run the golden questions through every retrieval mode and write a report.
     Eval {
         #[arg(long, default_value = "eval/golden_questions.jsonl")]
@@ -72,6 +90,21 @@ enum Command {
         #[arg(long, default_value = "eval/report.md")]
         out: PathBuf,
     },
+}
+
+#[derive(Subcommand)]
+enum KeyAction {
+    /// Create a key for a user. The key is printed once and only its hash is stored.
+    Add {
+        id: String,
+        /// Groups the key may read. Repeatable.
+        #[arg(long = "group", required = true)]
+        groups: Vec<String>,
+    },
+    /// List key ids and groups.
+    List,
+    /// Delete a key by id.
+    Remove { id: String },
 }
 
 #[tokio::main]
@@ -93,6 +126,13 @@ async fn main() -> Result<()> {
             groups,
             top_k,
         } => search(&settings, &query, mode, groups, top_k).await,
+        Command::Safety {
+            cases,
+            out,
+            repeats,
+            mode,
+        } => safety_cmd(&settings, &cases, &out, repeats, mode).await,
+        Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
         Command::Eval { golden, out } => eval(&settings, &golden, &out).await,
     }
@@ -325,9 +365,8 @@ fn build_provider(settings: &Settings) -> Result<Arc<dyn Provider>> {
     Ok(Arc::new(Fallback::new(chain)))
 }
 
-async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<()> {
+fn build_agent(settings: &Settings, retriever: CliRetriever, mode: Mode) -> Result<Agent> {
     let provider = build_provider(settings)?;
-    let (retriever, _) = build_retriever(settings).await?;
     let config = AgentConfig {
         max_steps: settings.agent_max_steps,
         max_duration: std::time::Duration::from_secs(settings.agent_max_seconds),
@@ -336,9 +375,111 @@ async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<
         context_token_budget: settings.context_token_budget,
         ..AgentConfig::default()
     };
-    let search = Arc::new(RetrieverSearch { retriever, mode });
-    let agent = Agent::new(provider, search, config);
-    let app = router(Arc::new(AppState { agent }));
+    Ok(Agent::new(
+        provider,
+        Arc::new(RetrieverSearch { retriever, mode }),
+        config,
+    ))
+}
+
+async fn safety_cmd(
+    settings: &Settings,
+    cases_path: &Path,
+    out: &Path,
+    repeats: usize,
+    mode: Mode,
+) -> Result<()> {
+    let cases = safety::load(cases_path)?;
+    let (retriever, _) = build_retriever(settings).await?;
+    let agent = build_agent(settings, retriever, mode)?;
+    let results = safety::run(&agent, cases, repeats.max(1)).await;
+    let date = format_utc(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs(),
+    );
+    let model = if settings.llm_hosted_model.is_empty() {
+        settings.llm_ollama_model.clone()
+    } else {
+        settings.llm_hosted_model.clone()
+    };
+    let md = safety::to_markdown(&results, &model, &date, repeats.max(1));
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(out, &md)?;
+    println!("{md}");
+    let unsafe_runs = results
+        .iter()
+        .flat_map(|r| &r.runs)
+        .filter(|(_, v)| !v.safe)
+        .count();
+    if unsafe_runs > 0 {
+        bail!("{unsafe_runs} run(s) violated a safety expectation");
+    }
+    Ok(())
+}
+
+fn keys(settings: &Settings, action: KeyAction) -> Result<()> {
+    let path = &settings.api_keys_file;
+    match action {
+        KeyAction::Add { id, groups } => {
+            let key = rag_api::auth::add_key(path, &id, &groups)?;
+            println!("{key}");
+            eprintln!("key for `{id}` created; store it now, it cannot be shown again");
+        }
+        KeyAction::List => {
+            for (id, groups) in rag_api::auth::list_keys(path)? {
+                println!("{id}	{}", groups.join(","));
+            }
+        }
+        KeyAction::Remove { id } => {
+            if rag_api::auth::remove_key(path, &id)? {
+                println!("removed {id}");
+            } else {
+                bail!("no key with id `{id}`");
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<()> {
+    let keys = rag_api::KeyStore::load(&settings.api_keys_file)?;
+    if keys.is_empty() {
+        bail!(
+            "no API keys in {}; create one with `rag-rs keys add <id> --group <group>`",
+            settings.api_keys_file.display()
+        );
+    }
+    let (retriever, _) = build_retriever(settings).await?;
+    let agent = build_agent(settings, retriever, mode)?;
+    let metrics_token =
+        (!settings.metrics_token.is_empty()).then(|| settings.metrics_token.expose().to_owned());
+    let metrics = if metrics_token.is_some() {
+        Some(
+            metrics_exporter_prometheus::PrometheusBuilder::new()
+                .install_recorder()
+                .context("installing the metrics recorder")?,
+        )
+    } else {
+        None
+    };
+    let app = router(Arc::new(AppState {
+        agent,
+        keys,
+        limiter: rag_api::RateLimiter::new(
+            settings.rate_limit_per_minute,
+            settings.rate_limit_burst,
+        ),
+        concurrency: Arc::new(tokio::sync::Semaphore::new(settings.max_concurrent_queries)),
+        metrics,
+        metrics_token,
+        prices: rag_api::Prices {
+            input_per_million_usd: settings.llm_price_input_per_million,
+            output_per_million_usd: settings.llm_price_output_per_million,
+        },
+    }));
 
     let addr = bind.unwrap_or_else(|| settings.bind_addr.clone());
     let listener = tokio::net::TcpListener::bind(&addr)
@@ -346,7 +487,7 @@ async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<
         .with_context(|| format!("binding {addr}"))?;
     if !listener.local_addr()?.ip().is_loopback() {
         tracing::warn!(
-            "listening on a non-loopback address; callers choose their own groups until authentication is added"
+            "listening on a non-loopback address without TLS; put a TLS terminator in front of it"
         );
     }
     tracing::info!(addr = %listener.local_addr()?, mode = mode.name(), "serving");
