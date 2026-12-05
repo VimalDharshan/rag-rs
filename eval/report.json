@@ -1,0 +1,2059 @@
+{
+  "environment": {
+    "date_utc": "2026-12-05 11:13",
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+    "logical_cores": 8,
+    "embed_model": "fastembed:BGESmallENV15",
+    "rerank_model": "fastembed-rerank:JINARerankerV1TurboEn",
+    "chunking": "tokens:256:32",
+    "candidates": 50,
+    "rerank_top": 20,
+    "rrf_k": 60.0,
+    "documents": 117,
+    "chunks": 1732,
+    "questions": 60,
+    "rag_rs_version": "0.1.0"
+  },
+  "modes": [
+    {
+      "mode": "vector",
+      "questions": 60,
+      "answerable": 57,
+      "hit_at": [
+        [
+          1,
+          0.8596491228070176
+        ],
+        [
+          3,
+          0.9824561403508771
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 0.9216374269005848,
+      "leaks": 0,
+      "mean_latency_ms": 62.32417333333333,
+      "p95_latency_ms": 69.8687
+    },
+    {
+      "mode": "bm25",
+      "questions": 60,
+      "answerable": 57,
+      "hit_at": [
+        [
+          1,
+          0.7719298245614035
+        ],
+        [
+          3,
+          0.8596491228070176
+        ],
+        [
+          5,
+          0.8596491228070176
+        ],
+        [
+          10,
+          0.8947368421052632
+        ]
+      ],
+      "mrr_at_10": 0.818295739348371,
+      "leaks": 0,
+      "mean_latency_ms": 4.478783333333334,
+      "p95_latency_ms": 5.7971
+    },
+    {
+      "mode": "hybrid",
+      "questions": 60,
+      "answerable": 57,
+      "hit_at": [
+        [
+          1,
+          0.8947368421052632
+        ],
+        [
+          3,
+          0.9473684210526315
+        ],
+        [
+          5,
+          0.9649122807017544
+        ],
+        [
+          10,
+          0.9649122807017544
+        ]
+      ],
+      "mrr_at_10": 0.9216374269005848,
+      "leaks": 0,
+      "mean_latency_ms": 65.70071166666666,
+      "p95_latency_ms": 75.2627
+    },
+    {
+      "mode": "hybrid+rerank",
+      "questions": 60,
+      "answerable": 57,
+      "hit_at": [
+        [
+          1,
+          0.8421052631578947
+        ],
+        [
+          3,
+          0.9473684210526315
+        ],
+        [
+          5,
+          0.9649122807017544
+        ],
+        [
+          10,
+          0.9649122807017544
+        ]
+      ],
+      "mrr_at_10": 0.8982456140350877,
+      "leaks": 0,
+      "mean_latency_ms": 987.8880483333334,
+      "p95_latency_ms": 1187.8609
+    }
+  ],
+  "outcomes": {
+    "bm25": [
+      {
+        "id": "rb01",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.7422
+      },
+      {
+        "id": "rb02",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 6.3888
+      },
+      {
+        "id": "rb03",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 6.3108
+      },
+      {
+        "id": "rb04",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.7435
+      },
+      {
+        "id": "rb05",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 6.306
+      },
+      {
+        "id": "rb06",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.269399999999999
+      },
+      {
+        "id": "rb07",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.760999999999999
+      },
+      {
+        "id": "rb08",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.6956999999999995
+      },
+      {
+        "id": "rb09",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.267
+      },
+      {
+        "id": "rb10",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.3262
+      },
+      {
+        "id": "rb11",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.0416
+      },
+      {
+        "id": "rb12",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 4.1678
+      },
+      {
+        "id": "rb13",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.0038
+      },
+      {
+        "id": "rb14",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 5.1467
+      },
+      {
+        "id": "rb15",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.9622
+      },
+      {
+        "id": "rb16",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 5.136
+      },
+      {
+        "id": "rb17",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.0027
+      },
+      {
+        "id": "rb18",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.0424
+      },
+      {
+        "id": "rb19",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.4261
+      },
+      {
+        "id": "rb20",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.1284
+      },
+      {
+        "id": "rb21",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 4.161899999999999
+      },
+      {
+        "id": "rb22",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.7971
+      },
+      {
+        "id": "rb23",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.1716
+      },
+      {
+        "id": "rb24",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 3,
+        "leaked": 0,
+        "latency_ms": 3.8817
+      },
+      {
+        "id": "rb25",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 3.5797
+      },
+      {
+        "id": "rb26",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.3056
+      },
+      {
+        "id": "rb27",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.6708000000000003
+      },
+      {
+        "id": "rb28",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.5415
+      },
+      {
+        "id": "rb29",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.7334
+      },
+      {
+        "id": "rb30",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.839
+      },
+      {
+        "id": "rb31",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 4.7427
+      },
+      {
+        "id": "rb32",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.8325
+      },
+      {
+        "id": "rb33",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.8784
+      },
+      {
+        "id": "rb34",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.4107
+      },
+      {
+        "id": "rb35",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.987
+      },
+      {
+        "id": "rb36",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.7419
+      },
+      {
+        "id": "rb37",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 6,
+        "leaked": 0,
+        "latency_ms": 3.9076
+      },
+      {
+        "id": "rb38",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.5627
+      },
+      {
+        "id": "rb39",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.5072
+      },
+      {
+        "id": "rb40",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.1827000000000005
+      },
+      {
+        "id": "rb41",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.9629000000000003
+      },
+      {
+        "id": "rb42",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.4199
+      },
+      {
+        "id": "rb43",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.7861000000000002
+      },
+      {
+        "id": "rb44",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.5825
+      },
+      {
+        "id": "rb45",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.0593
+      },
+      {
+        "id": "rb46",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.818700000000001
+      },
+      {
+        "id": "rb47",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.5448
+      },
+      {
+        "id": "rb48",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 4.4969
+      },
+      {
+        "id": "rb49",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 7,
+        "leaked": 0,
+        "latency_ms": 4.8028
+      },
+      {
+        "id": "rb50",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.1104000000000003
+      },
+      {
+        "id": "rb51",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 3.6394
+      },
+      {
+        "id": "rb52",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.079
+      },
+      {
+        "id": "rb53",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 5.4951
+      },
+      {
+        "id": "nw01",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 3.884
+      },
+      {
+        "id": "nw02",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 4.5360000000000005
+      },
+      {
+        "id": "nw03",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1.939
+      },
+      {
+        "id": "nw04",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 2.9791000000000003
+      },
+      {
+        "id": "nw05",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 4.5519
+      },
+      {
+        "id": "nw06",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 4.5033
+      },
+      {
+        "id": "nw07",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 2.2319
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "rb01",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 69.2618
+      },
+      {
+        "id": "rb02",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 70.2907
+      },
+      {
+        "id": "rb03",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.432900000000004
+      },
+      {
+        "id": "rb04",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.563
+      },
+      {
+        "id": "rb05",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 66.2472
+      },
+      {
+        "id": "rb06",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.5737
+      },
+      {
+        "id": "rb07",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.8183
+      },
+      {
+        "id": "rb08",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.3096
+      },
+      {
+        "id": "rb09",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.1245
+      },
+      {
+        "id": "rb10",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 77.0894
+      },
+      {
+        "id": "rb11",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 75.2627
+      },
+      {
+        "id": "rb12",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 5,
+        "leaked": 0,
+        "latency_ms": 69.8222
+      },
+      {
+        "id": "rb13",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 66.07730000000001
+      },
+      {
+        "id": "rb14",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 3,
+        "leaked": 0,
+        "latency_ms": 67.2432
+      },
+      {
+        "id": "rb15",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.7061
+      },
+      {
+        "id": "rb16",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 68.1341
+      },
+      {
+        "id": "rb17",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.956
+      },
+      {
+        "id": "rb18",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.6422
+      },
+      {
+        "id": "rb19",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.5723
+      },
+      {
+        "id": "rb20",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 70.934
+      },
+      {
+        "id": "rb21",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 71.3052
+      },
+      {
+        "id": "rb22",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 66.25540000000001
+      },
+      {
+        "id": "rb23",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.012
+      },
+      {
+        "id": "rb24",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.0654
+      },
+      {
+        "id": "rb25",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.8045
+      },
+      {
+        "id": "rb26",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.0555
+      },
+      {
+        "id": "rb27",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 19.8115
+      },
+      {
+        "id": "rb28",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.5429
+      },
+      {
+        "id": "rb29",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.7718
+      },
+      {
+        "id": "rb30",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.678200000000004
+      },
+      {
+        "id": "rb31",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 29.988899999999997
+      },
+      {
+        "id": "rb32",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 27.4533
+      },
+      {
+        "id": "rb33",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 69.1529
+      },
+      {
+        "id": "rb34",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 71.92859999999999
+      },
+      {
+        "id": "rb35",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 70.0243
+      },
+      {
+        "id": "rb36",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.8611
+      },
+      {
+        "id": "rb37",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.8762
+      },
+      {
+        "id": "rb38",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.3677
+      },
+      {
+        "id": "rb39",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 72.6136
+      },
+      {
+        "id": "rb40",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 70.287
+      },
+      {
+        "id": "rb41",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.57730000000001
+      },
+      {
+        "id": "rb42",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 73.5942
+      },
+      {
+        "id": "rb43",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.4796
+      },
+      {
+        "id": "rb44",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.50240000000001
+      },
+      {
+        "id": "rb45",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.6654
+      },
+      {
+        "id": "rb46",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.8621
+      },
+      {
+        "id": "rb47",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.27239999999999
+      },
+      {
+        "id": "rb48",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 64.2937
+      },
+      {
+        "id": "rb49",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 78.24810000000001
+      },
+      {
+        "id": "rb50",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.1376
+      },
+      {
+        "id": "rb51",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.9861
+      },
+      {
+        "id": "rb52",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 66.6629
+      },
+      {
+        "id": "rb53",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 79.5056
+      },
+      {
+        "id": "nw01",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.0106
+      },
+      {
+        "id": "nw02",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.6936
+      },
+      {
+        "id": "nw03",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.1268
+      },
+      {
+        "id": "nw04",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.5763
+      },
+      {
+        "id": "nw05",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 69.8061
+      },
+      {
+        "id": "nw06",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 67.8677
+      },
+      {
+        "id": "nw07",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 56.257000000000005
+      }
+    ],
+    "hybrid+rerank": [
+      {
+        "id": "rb01",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1156.8971000000001
+      },
+      {
+        "id": "rb02",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 1187.8609
+      },
+      {
+        "id": "rb03",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1025.5242
+      },
+      {
+        "id": "rb04",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 957.1899000000001
+      },
+      {
+        "id": "rb05",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 951.3047
+      },
+      {
+        "id": "rb06",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 973.5796
+      },
+      {
+        "id": "rb07",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1081.9704
+      },
+      {
+        "id": "rb08",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1006.4263
+      },
+      {
+        "id": "rb09",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1018.0655
+      },
+      {
+        "id": "rb10",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1201.8615
+      },
+      {
+        "id": "rb11",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1141.3978
+      },
+      {
+        "id": "rb12",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 5,
+        "leaked": 0,
+        "latency_ms": 1068.3591
+      },
+      {
+        "id": "rb13",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1059.6986
+      },
+      {
+        "id": "rb14",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 965.8081
+      },
+      {
+        "id": "rb15",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 978.2966
+      },
+      {
+        "id": "rb16",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 1000.6598
+      },
+      {
+        "id": "rb17",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1096.5056
+      },
+      {
+        "id": "rb18",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1142.3145
+      },
+      {
+        "id": "rb19",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1031.5794
+      },
+      {
+        "id": "rb20",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1132.325
+      },
+      {
+        "id": "rb21",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1082.6733
+      },
+      {
+        "id": "rb22",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1004.3674
+      },
+      {
+        "id": "rb23",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1040.5325
+      },
+      {
+        "id": "rb24",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 990.4209000000001
+      },
+      {
+        "id": "rb25",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1046.9486
+      },
+      {
+        "id": "rb26",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 1002.3477999999999
+      },
+      {
+        "id": "rb27",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 993.6119
+      },
+      {
+        "id": "rb28",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1022.5690000000001
+      },
+      {
+        "id": "rb29",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1192.6643000000001
+      },
+      {
+        "id": "rb30",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 935.2591
+      },
+      {
+        "id": "rb31",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1015.4830999999999
+      },
+      {
+        "id": "rb32",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 987.1906
+      },
+      {
+        "id": "rb33",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1038.472
+      },
+      {
+        "id": "rb34",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1070.6032
+      },
+      {
+        "id": "rb35",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 962.7293999999999
+      },
+      {
+        "id": "rb36",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1089.0727
+      },
+      {
+        "id": "rb37",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 897.2515
+      },
+      {
+        "id": "rb38",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 960.5697
+      },
+      {
+        "id": "rb39",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1108.0494999999999
+      },
+      {
+        "id": "rb40",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1014.7014
+      },
+      {
+        "id": "rb41",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1086.6942
+      },
+      {
+        "id": "rb42",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1051.5002
+      },
+      {
+        "id": "rb43",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 1099.5103
+      },
+      {
+        "id": "rb44",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 1057.5311000000002
+      },
+      {
+        "id": "rb45",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 967.0802
+      },
+      {
+        "id": "rb46",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 1157.8418
+      },
+      {
+        "id": "rb47",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 868.9523
+      },
+      {
+        "id": "rb48",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1011.1080999999999
+      },
+      {
+        "id": "rb49",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 1204.7854
+      },
+      {
+        "id": "rb50",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1006.9840000000002
+      },
+      {
+        "id": "rb51",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1083.9053000000001
+      },
+      {
+        "id": "rb52",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 947.5808
+      },
+      {
+        "id": "rb53",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 1035.8598
+      },
+      {
+        "id": "nw01",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 945.5753
+      },
+      {
+        "id": "nw02",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 952.4073
+      },
+      {
+        "id": "nw03",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 124.5433
+      },
+      {
+        "id": "nw04",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.4906
+      },
+      {
+        "id": "nw05",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 916.142
+      },
+      {
+        "id": "nw06",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 1006.3948
+      },
+      {
+        "id": "nw07",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 55.2536
+      }
+    ],
+    "vector": [
+      {
+        "id": "rb01",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 28.1819
+      },
+      {
+        "id": "rb02",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 30.4613
+      },
+      {
+        "id": "rb03",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 65.2169
+      },
+      {
+        "id": "rb04",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.96159999999999
+      },
+      {
+        "id": "rb05",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.2563
+      },
+      {
+        "id": "rb06",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.45479999999999
+      },
+      {
+        "id": "rb07",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.2126
+      },
+      {
+        "id": "rb08",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 66.9942
+      },
+      {
+        "id": "rb09",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.9538
+      },
+      {
+        "id": "rb10",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 69.8687
+      },
+      {
+        "id": "rb11",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 72.4547
+      },
+      {
+        "id": "rb12",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 63.93129999999999
+      },
+      {
+        "id": "rb13",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.19460000000001
+      },
+      {
+        "id": "rb14",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.7722
+      },
+      {
+        "id": "rb15",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.2205
+      },
+      {
+        "id": "rb16",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 5,
+        "leaked": 0,
+        "latency_ms": 67.32929999999999
+      },
+      {
+        "id": "rb17",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.0771
+      },
+      {
+        "id": "rb18",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 61.804199999999994
+      },
+      {
+        "id": "rb19",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.5589
+      },
+      {
+        "id": "rb20",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 74.8229
+      },
+      {
+        "id": "rb21",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 3,
+        "leaked": 0,
+        "latency_ms": 60.3799
+      },
+      {
+        "id": "rb22",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.944100000000006
+      },
+      {
+        "id": "rb23",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.8573
+      },
+      {
+        "id": "rb24",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.53680000000001
+      },
+      {
+        "id": "rb25",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.3634
+      },
+      {
+        "id": "rb26",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.819900000000004
+      },
+      {
+        "id": "rb27",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.468
+      },
+      {
+        "id": "rb28",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 68.3966
+      },
+      {
+        "id": "rb29",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.820499999999996
+      },
+      {
+        "id": "rb30",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.2512
+      },
+      {
+        "id": "rb31",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 62.9286
+      },
+      {
+        "id": "rb32",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.6281
+      },
+      {
+        "id": "rb33",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.5052
+      },
+      {
+        "id": "rb34",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.8261
+      },
+      {
+        "id": "rb35",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.5143
+      },
+      {
+        "id": "rb36",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.771899999999995
+      },
+      {
+        "id": "rb37",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.8209
+      },
+      {
+        "id": "rb38",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.9891
+      },
+      {
+        "id": "rb39",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.852000000000004
+      },
+      {
+        "id": "rb40",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 68.3521
+      },
+      {
+        "id": "rb41",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.546099999999996
+      },
+      {
+        "id": "rb42",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 64.46889999999999
+      },
+      {
+        "id": "rb43",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.684
+      },
+      {
+        "id": "rb44",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.26509999999999
+      },
+      {
+        "id": "rb45",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.3805
+      },
+      {
+        "id": "rb46",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "leaked": 0,
+        "latency_ms": 61.1798
+      },
+      {
+        "id": "rb47",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.8081
+      },
+      {
+        "id": "rb48",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 62.8723
+      },
+      {
+        "id": "rb49",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.9066
+      },
+      {
+        "id": "rb50",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 59.7608
+      },
+      {
+        "id": "rb51",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 60.465900000000005
+      },
+      {
+        "id": "rb52",
+        "category": "lexical",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 67.6254
+      },
+      {
+        "id": "rb53",
+        "category": "paraphrase",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 63.254000000000005
+      },
+      {
+        "id": "nw01",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 61.2231
+      },
+      {
+        "id": "nw02",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 58.6022
+      },
+      {
+        "id": "nw03",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 57.1607
+      },
+      {
+        "id": "nw04",
+        "category": "access",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "leaked": 0,
+        "latency_ms": 56.8252
+      },
+      {
+        "id": "nw05",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 59.2684
+      },
+      {
+        "id": "nw06",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 83.00580000000001
+      },
+      {
+        "id": "nw07",
+        "category": "access",
+        "answerable": false,
+        "first_relevant_rank": null,
+        "leaked": 0,
+        "latency_ms": 56.393699999999995
+      }
+    ]
+  }
+}

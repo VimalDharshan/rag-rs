@@ -1,3 +1,7 @@
+---
+title: Deploy checklist
+acl: engineering
+---
 Deploy checklist (engineering only)
 
 Before deploying: confirm that the main branch is green, that database migrations are backward
