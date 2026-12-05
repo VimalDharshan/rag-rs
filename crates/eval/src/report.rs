@@ -1,0 +1,238 @@
+use crate::metrics::{HIT_KS, ModeMetrics, QuestionOutcome, aggregate};
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+/// Everything needed to interpret (and try to reproduce) the numbers.
+#[derive(Debug, Clone, Serialize)]
+pub struct Environment {
+    pub date_utc: String,
+    pub os: String,
+    pub arch: String,
+    pub cpu: String,
+    pub logical_cores: usize,
+    pub embed_model: String,
+    pub rerank_model: Option<String>,
+    pub chunking: String,
+    pub candidates: usize,
+    pub rerank_top: usize,
+    pub rrf_k: f32,
+    pub documents: usize,
+    pub chunks: u64,
+    pub questions: usize,
+    pub rag_rs_version: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Report {
+    pub environment: Environment,
+    pub modes: Vec<ModeMetrics>,
+    /// Outcomes per mode, for the per-category breakdown and for debugging individual misses.
+    pub outcomes: BTreeMap<String, Vec<QuestionOutcome>>,
+}
+
+impl Report {
+    pub fn new(environment: Environment, runs: Vec<(String, Vec<QuestionOutcome>)>) -> Self {
+        let modes = runs.iter().map(|(m, o)| aggregate(m, o)).collect();
+        Self {
+            environment,
+            modes,
+            outcomes: runs.into_iter().collect(),
+        }
+    }
+
+    pub fn to_markdown(&self) -> String {
+        let e = &self.environment;
+        let mut s = String::new();
+        let _ = writeln!(s, "# Retrieval evaluation\n");
+        let _ = writeln!(
+            s,
+            "Hit@k is the share of answerable questions whose expected document"
+        );
+        let _ = writeln!(
+            s,
+            "appears among the top k distinct documents. MRR is the mean reciprocal rank"
+        );
+        let _ = writeln!(
+            s,
+            "of the first expected document (0 beyond rank 10). Leaks counts forbidden"
+        );
+        let _ = writeln!(
+            s,
+            "documents returned to a user who must not see them; it must be 0.\n"
+        );
+
+        let _ = write!(s, "| Mode |");
+        for k in HIT_KS {
+            let _ = write!(s, " Hit@{k} |");
+        }
+        let _ = writeln!(s, " MRR@10 | Leaks | Mean ms | p95 ms |");
+        let _ = writeln!(s, "|---|{}---|---|---|---|", "---|".repeat(HIT_KS.len()));
+        for m in &self.modes {
+            let _ = write!(s, "| {} |", m.mode);
+            for (_, v) in &m.hit_at {
+                let _ = write!(s, " {v:.3} |");
+            }
+            let _ = writeln!(
+                s,
+                " {:.3} | {} | {:.0} | {:.0} |",
+                m.mrr_at_10, m.leaks, m.mean_latency_ms, m.p95_latency_ms
+            );
+        }
+
+        let categories: Vec<String> = self
+            .outcomes
+            .values()
+            .flatten()
+            .filter_map(|o| o.category.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if !categories.is_empty() {
+            let _ = writeln!(s, "\n## MRR@10 by question category\n");
+            let _ = write!(s, "| Category | Questions |");
+            for m in &self.modes {
+                let _ = write!(s, " {} |", m.mode);
+            }
+            let _ = writeln!(s);
+            let _ = writeln!(s, "|---|---|{}", "---|".repeat(self.modes.len()));
+            for c in categories {
+                let mut row = String::new();
+                let mut n = 0;
+                for m in &self.modes {
+                    let subset: Vec<QuestionOutcome> = self.outcomes[&m.mode]
+                        .iter()
+                        .filter(|o| o.category.as_deref() == Some(c.as_str()))
+                        .cloned()
+                        .collect();
+                    let agg = aggregate(&m.mode, &subset);
+                    n = agg.answerable;
+                    let _ = write!(row, " {:.3} |", agg.mrr_at_10);
+                }
+                let _ = writeln!(s, "| {c} | {n} |{row}");
+            }
+        }
+
+        let _ = writeln!(s, "\n## Setup\n");
+        let _ = writeln!(s, "- Date (UTC): {}", e.date_utc);
+        let _ = writeln!(
+            s,
+            "- Machine: {} {}, {} logical cores, {}",
+            e.os, e.arch, e.logical_cores, e.cpu
+        );
+        let _ = writeln!(
+            s,
+            "- Corpus: {} documents, {} chunks, chunking `{}`",
+            e.documents, e.chunks, e.chunking
+        );
+        let _ = writeln!(
+            s,
+            "- Questions: {} ({} answerable)",
+            e.questions,
+            self.modes.first().map_or(0, |m| m.answerable)
+        );
+        let _ = writeln!(s, "- Embedding model: {}", e.embed_model);
+        let _ = writeln!(
+            s,
+            "- Reranker: {}",
+            e.rerank_model.as_deref().unwrap_or("none")
+        );
+        let _ = writeln!(
+            s,
+            "- Retrieval: {} candidates per retriever, RRF k = {}, reranker scores the top {}",
+            e.candidates, e.rrf_k, e.rerank_top
+        );
+        let _ = writeln!(s, "- rag-rs version: {}", e.rag_rs_version);
+        let _ = writeln!(
+            s,
+            "- Latency is measured per query after one warm-up query, on a single machine, with Qdrant in Docker."
+        );
+        s
+    }
+}
+
+/// `YYYY-MM-DD HH:MM` for a Unix timestamp, without a date-time dependency.
+pub fn format_utc(unix_secs: u64) -> String {
+    let days = (unix_secs / 86_400) as i64;
+    let rem = unix_secs % 86_400;
+    // Civil-from-days (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02}",
+        rem / 3600,
+        (rem % 3600) / 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env() -> Environment {
+        Environment {
+            date_utc: "2026-01-01 00:00".into(),
+            os: "windows".into(),
+            arch: "x86_64".into(),
+            cpu: "test cpu".into(),
+            logical_cores: 8,
+            embed_model: "m".into(),
+            rerank_model: None,
+            chunking: "tokens:256:32".into(),
+            candidates: 50,
+            rerank_top: 20,
+            rrf_k: 60.0,
+            documents: 2,
+            chunks: 5,
+            questions: 2,
+            rag_rs_version: "0.1.0".into(),
+        }
+    }
+
+    fn outcome(cat: &str, rank: Option<usize>) -> QuestionOutcome {
+        QuestionOutcome {
+            id: "q".into(),
+            category: Some(cat.into()),
+            answerable: true,
+            first_relevant_rank: rank,
+            leaked: 0,
+            latency_ms: 5.0,
+        }
+    }
+
+    #[test]
+    fn markdown_contains_table_categories_and_setup() {
+        let runs = vec![
+            (
+                "vector".to_string(),
+                vec![outcome("lexical", Some(1)), outcome("paraphrase", None)],
+            ),
+            (
+                "bm25".to_string(),
+                vec![outcome("lexical", Some(2)), outcome("paraphrase", Some(1))],
+            ),
+        ];
+        let md = Report::new(env(), runs).to_markdown();
+        assert!(
+            md.contains("| vector | 0.500 | 0.500 | 0.500 | 0.500 | 0.500 | 0 | 5 | 5 |"),
+            "{md}"
+        );
+        assert!(md.contains("| paraphrase | 1 | 0.000 | 1.000 |"), "{md}");
+        assert!(md.contains("Corpus: 2 documents, 5 chunks"));
+        assert!(md.contains("Reranker: none"));
+    }
+
+    #[test]
+    fn utc_formatting_matches_known_timestamps() {
+        assert_eq!(format_utc(0), "1970-01-01 00:00");
+        assert_eq!(format_utc(1_000_000_000), "2001-09-09 01:46");
+        assert_eq!(format_utc(1_782_864_000), "2026-07-01 00:00");
+    }
+}
