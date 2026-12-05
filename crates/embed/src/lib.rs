@@ -3,9 +3,11 @@
 
 mod fastembed_impl;
 mod hashing;
+mod rerank;
 
 pub use fastembed_impl::FastEmbedder;
 pub use hashing::HashEmbedder;
+pub use rerank::{FastReranker, Reranker};
 pub use tokenizers::Tokenizer;
 
 #[derive(Debug, thiserror::Error)]
@@ -28,6 +30,14 @@ pub trait Embedder: Send + Sync {
     fn dimensions(&self) -> usize;
     /// Embeds `texts`, returning one vector per input in the same order.
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError>;
+    /// Embeds a search query. Some models are trained with a task prefix on queries (but not on
+    /// documents); implementations add it here. The default embeds the text unchanged.
+    fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError> {
+        self.embed(&[text.to_owned()])?
+            .into_iter()
+            .next()
+            .ok_or_else(|| EmbedError::Inference("no vector returned".into()))
+    }
     /// Longest input in tokens the model accepts (including special tokens), if known.
     fn max_input_tokens(&self) -> Option<usize> {
         None

@@ -14,6 +14,7 @@ pub struct FastEmbedder {
     dimensions: usize,
     max_input_tokens: usize,
     tokenizer: Tokenizer,
+    query_prefix: Option<&'static str>,
 }
 
 impl FastEmbedder {
@@ -35,7 +36,11 @@ impl FastEmbedder {
             .with_truncation(None)
             .map_err(|e| EmbedError::Init(e.to_string()))?
             .with_padding(None);
+        // The BGE English v1.5 models are trained with this instruction on queries only.
+        let query_prefix = (model_name.starts_with("BGE") && model_name.contains("ENV15"))
+            .then_some("Represent this sentence for searching relevant passages: ");
         Ok(Self {
+            query_prefix,
             max_input_tokens,
             tokenizer,
             model: Mutex::new(text),
@@ -52,6 +57,17 @@ impl Embedder for FastEmbedder {
 
     fn dimensions(&self) -> usize {
         self.dimensions
+    }
+
+    fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError> {
+        let input = match self.query_prefix {
+            Some(prefix) => format!("{prefix}{text}"),
+            None => text.to_owned(),
+        };
+        self.embed(&[input])?
+            .into_iter()
+            .next()
+            .ok_or_else(|| EmbedError::Inference("no vector returned".into()))
     }
 
     fn max_input_tokens(&self) -> Option<usize> {
