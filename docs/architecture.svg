@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">rag-rs architecture</title>
+  <desc id="d">Ingest path writes chunks to Qdrant and tantivy. Query path goes through the API, agent, retriever and model providers, with permissions applied inside every index query.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <style>
+      .box{fill:#ffffff;stroke:#cbd5e1;stroke-width:1.5}
+      .store{fill:#eff6ff;stroke:#93c5fd;stroke-width:1.5}
+      .opt{fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:5 4}
+      .gov{fill:#fefce8;stroke:#facc15;stroke-width:1.5}
+      .t{font-size:15px;font-weight:600;fill:#0f172a}
+      .s{font-size:12px;fill:#475569}
+      .h{font-size:13px;font-weight:700;fill:#334155;letter-spacing:.06em}
+      .l{stroke:#475569;stroke-width:1.6;fill:none}
+    </style>
+  </defs>
+  <rect width="960" height="600" fill="#f8fafc"/>
+
+  <text x="30" y="34" class="h">INGEST (rag-rs ingest)</text>
+  <rect x="30" y="48" width="170" height="64" rx="10" class="box"/>
+  <text x="115" y="75" text-anchor="middle" class="t">Documents</text>
+  <text x="115" y="95" text-anchor="middle" class="s">.md .txt, front matter ACL</text>
+  <rect x="250" y="48" width="200" height="64" rx="10" class="box"/>
+  <text x="350" y="75" text-anchor="middle" class="t">Chunk and embed</text>
+  <text x="350" y="95" text-anchor="middle" class="s">256-token chunks, local ONNX model</text>
+  <path d="M200 80H248" class="l" marker-end="url(#a)"/>
+  <text x="225" y="70" text-anchor="middle" class="s">hash</text>
+
+  <text x="480" y="150" class="h">INDEXES: permissions stored with every chunk</text>
+  <rect x="30" y="174" width="190" height="64" rx="10" class="store"/>
+  <text x="125" y="201" text-anchor="middle" class="t">Qdrant</text>
+  <text x="125" y="221" text-anchor="middle" class="s">vectors + payload filter</text>
+  <rect x="250" y="174" width="190" height="64" rx="10" class="store"/>
+  <text x="345" y="201" text-anchor="middle" class="t">tantivy</text>
+  <text x="345" y="221" text-anchor="middle" class="s">BM25 + required ACL clause</text>
+  <rect x="470" y="174" width="190" height="64" rx="10" class="opt"/>
+  <text x="565" y="201" text-anchor="middle" class="t">Neo4j (optional)</text>
+  <text x="565" y="221" text-anchor="middle" class="s">entities, relations, ACL on edges</text>
+  <path d="M350 112V142H125V172" class="l" marker-end="url(#a)"/>
+  <path d="M350 142H345V172" class="l" marker-end="url(#a)"/>
+
+  <text x="30" y="290" class="h">QUERY (rag-rs serve)</text>
+  <rect x="30" y="304" width="150" height="76" rx="10" class="box"/>
+  <text x="105" y="331" text-anchor="middle" class="t">Client</text>
+  <text x="105" y="351" text-anchor="middle" class="s">SSE stream, API key</text>
+  <rect x="215" y="304" width="170" height="76" rx="10" class="gov"/>
+  <text x="300" y="331" text-anchor="middle" class="t">API (axum)</text>
+  <text x="300" y="351" text-anchor="middle" class="s">key to groups, rate limit,</text>
+  <text x="300" y="366" text-anchor="middle" class="s">size limits, metrics</text>
+  <rect x="420" y="304" width="190" height="76" rx="10" class="box"/>
+  <text x="515" y="331" text-anchor="middle" class="t">Agent</text>
+  <text x="515" y="351" text-anchor="middle" class="s">context budget, citations,</text>
+  <text x="515" y="366" text-anchor="middle" class="s">bounded tool loop</text>
+  <rect x="650" y="304" width="190" height="76" rx="10" class="box"/>
+  <text x="745" y="331" text-anchor="middle" class="t">Retriever</text>
+  <text x="745" y="351" text-anchor="middle" class="s">vector + BM25 + RRF,</text>
+  <text x="745" y="366" text-anchor="middle" class="s">optional rerank or graph</text>
+  <path d="M180 342H213" class="l" marker-end="url(#a)"/>
+  <path d="M385 342H418" class="l" marker-end="url(#a)"/>
+  <path d="M610 342H648" class="l" marker-end="url(#a)"/>
+  <path d="M745 304V268H125V240" class="l" marker-end="url(#a)"/>
+  <path d="M745 304V260H345V240" class="l" marker-end="url(#a)"/>
+  <path d="M745 304V252H565V240" class="l" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text x="690" y="200" class="s">groups go into the index query,</text>
+  <text x="690" y="216" class="s">never applied afterwards</text>
+
+  <rect x="420" y="430" width="190" height="76" rx="10" class="box"/>
+  <text x="515" y="457" text-anchor="middle" class="t">LLM gateway</text>
+  <text x="515" y="477" text-anchor="middle" class="s">timeouts, retries, fallback</text>
+  <text x="515" y="492" text-anchor="middle" class="s">cancel on client disconnect</text>
+  <rect x="650" y="430" width="190" height="34" rx="8" class="box"/>
+  <text x="745" y="452" text-anchor="middle" class="s">Hosted, OpenAI-compatible API</text>
+  <rect x="650" y="472" width="190" height="34" rx="8" class="box"/>
+  <text x="745" y="494" text-anchor="middle" class="s">Ollama (local)</text>
+  <path d="M515 380V428" class="l" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path d="M610 455H648" class="l" marker-end="url(#a)"/>
+  <path d="M610 489H648" class="l" marker-end="url(#a)"/>
+
+  <rect x="30" y="430" width="340" height="76" rx="10" class="gov"/>
+  <text x="200" y="457" text-anchor="middle" class="t">Observability and checks</text>
+  <text x="200" y="477" text-anchor="middle" class="s">per-stage spans, /metrics, token and cost counters</text>
+  <text x="200" y="492" text-anchor="middle" class="s">eval: hit@k, MRR, leaks; safety cases</text>
+
+  <text x="30" y="560" class="s">Solid boxes ship by default. Dashed: optional (cargo feature graph). Yellow: governance.</text>
+</svg>
