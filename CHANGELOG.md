@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-06)
 
 - Ingestion: Markdown and text loaders, token-based chunking, local embeddings, Qdrant and
   tantivy indexes, incremental re-indexing by content hash.
