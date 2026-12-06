@@ -1,6 +1,6 @@
 # 0002: A file manifest tracks what is indexed
 
-Status: accepted for phase 1; revisit when Postgres is introduced
+Status: accepted for phase 1; revisit if ingest needs several writers or lineage queries
 
 ## Decision
 `data/manifest.json` maps each source to a fingerprint (file hash, ACL groups, chunk settings,
@@ -16,5 +16,5 @@ last, after both indexes are updated.
 
 ## Trade-offs
 - One corpus root per data directory; two ingest processes cannot run concurrently.
-- Lineage and ACL administration will want a real database later (Postgres is already in
-  the compose file).
+- Lineage and ACL administration would want a real database in a deployment with several
+  writers; this project does not have one.

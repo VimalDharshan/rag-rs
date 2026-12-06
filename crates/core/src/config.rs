@@ -66,8 +66,6 @@ pub struct Settings {
     /// Chunks per extraction call, and extraction calls in flight.
     pub graph_batch_size: usize,
     pub graph_concurrency: usize,
-    /// Postgres connection string. Not used until the governance phase.
-    pub database_url: String,
     /// Holds the keyword index, the ingest manifest and the model cache.
     pub data_dir: PathBuf,
     /// fastembed model name, for example `BGESmallENV15`.
@@ -138,7 +136,6 @@ impl Default for Settings {
             neo4j_password: Secret::new("rag_rs_dev_password"),
             graph_batch_size: 4,
             graph_concurrency: 3,
-            database_url: "postgres://rag_rs:rag_rs@localhost:5432/rag_rs".into(),
             data_dir: PathBuf::from("./data"),
             embed_model: "BGESmallENV15".into(),
             rerank_model: "JINARerankerV1TurboEn".into(),
