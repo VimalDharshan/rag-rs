@@ -59,6 +59,13 @@ pub struct Settings {
     /// Qdrant gRPC endpoint (port 6334, not the REST port 6333).
     pub qdrant_url: String,
     pub qdrant_collection: String,
+    /// Neo4j Bolt URI, user and password; used only by the optional graph retrieval.
+    pub neo4j_uri: String,
+    pub neo4j_user: String,
+    pub neo4j_password: Secret,
+    /// Chunks per extraction call, and extraction calls in flight.
+    pub graph_batch_size: usize,
+    pub graph_concurrency: usize,
     /// Postgres connection string. Not used until the governance phase.
     pub database_url: String,
     /// Holds the keyword index, the ingest manifest and the model cache.
@@ -126,6 +133,11 @@ impl Default for Settings {
         Self {
             qdrant_url: "http://localhost:6334".into(),
             qdrant_collection: "rag_rs_chunks".into(),
+            neo4j_uri: "bolt://localhost:7687".into(),
+            neo4j_user: "neo4j".into(),
+            neo4j_password: Secret::new("rag_rs_dev_password"),
+            graph_batch_size: 4,
+            graph_concurrency: 3,
             database_url: "postgres://rag_rs:rag_rs@localhost:5432/rag_rs".into(),
             data_dir: PathBuf::from("./data"),
             embed_model: "BGESmallENV15".into(),

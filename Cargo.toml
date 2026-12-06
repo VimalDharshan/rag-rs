@@ -9,6 +9,7 @@ members = [
     "crates/llm",
     "crates/agent",
     "crates/api",
+    "crates/graph",
     "crates/cli",
 ]
 
@@ -27,6 +28,7 @@ rag-eval = { path = "crates/eval" }
 rag-llm = { path = "crates/llm" }
 rag-agent = { path = "crates/agent" }
 rag-api = { path = "crates/api" }
+rag-graph = { path = "crates/graph" }
 
 anyhow = "1"
 async-stream = "0.3"
