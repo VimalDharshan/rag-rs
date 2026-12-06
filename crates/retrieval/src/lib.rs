@@ -11,7 +11,7 @@ pub mod vector;
 
 pub use keyword::{KeywordWriter, TantivyWriter};
 pub use retriever::{Mode, Retriever, RetrieverConfig};
-pub use search::{KeywordSearch, TantivySearcher, VectorSearch};
+pub use search::{GraphSearch, KeywordSearch, TantivySearcher, VectorSearch};
 pub use vector::{QdrantStore, VectorWriter};
 
 #[derive(Debug, thiserror::Error)]
@@ -28,6 +28,8 @@ pub enum StoreError {
         found: u64,
         expected: u64,
     },
+    #[error("graph: {0}")]
+    Graph(String),
     #[error("invalid payload: {0}")]
     Payload(String),
     #[error("index data is malformed: {0}")]

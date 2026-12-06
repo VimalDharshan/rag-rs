@@ -22,6 +22,18 @@ pub trait VectorSearch: Send + Sync {
     ) -> impl Future<Output = Result<Vec<Hit>, StoreError>> + Send;
 }
 
+/// Retrieval through a knowledge graph: entities found in the query, a few hops of relations,
+/// and the chunks linked to the entities reached. Same ACL contract as [`VectorSearch`]: only
+/// chunks (and relations) the groups may read take part, and that is part of the graph query.
+pub trait GraphSearch: Send + Sync {
+    fn search<'a>(
+        &'a self,
+        query: &'a str,
+        groups: &'a [String],
+        limit: usize,
+    ) -> futures::future::BoxFuture<'a, Result<Vec<Hit>, StoreError>>;
+}
+
 /// BM25 keyword search with the same ACL semantics as [`VectorSearch`].
 pub trait KeywordSearch: Send + Sync {
     fn search(&self, query: &str, groups: &[String], limit: usize) -> Result<Vec<Hit>, StoreError>;

@@ -224,9 +224,38 @@ enum Outcome {
     Updated(usize),
 }
 
+/// Reads and chunks one file the way ingestion does, without touching any index. Returns the
+/// chunks, the content hash and the ACL groups that applied.
+pub async fn load_chunks(
+    path: &Path,
+    source: &str,
+    kind: SourceKind,
+    default_acl_groups: &[String],
+    chunker: &Chunker,
+) -> Result<(Vec<rag_core::Chunk>, String, Vec<String>), IngestError> {
+    let bytes = tokio::fs::read(path).await.map_err(|e| IngestError::Io {
+        path: path.display().to_string(),
+        source: e,
+    })?;
+    let content_hash = blake3::hash(&bytes).to_hex().to_string();
+    let doc = loader::load(path, kind, &bytes)?;
+    let acl_groups = doc
+        .acl_groups
+        .clone()
+        .unwrap_or_else(|| default_acl_groups.to_vec());
+    let chunks = chunker.chunk(
+        DocumentId::from_source(source),
+        &doc,
+        source,
+        &acl_groups,
+        &content_hash,
+    );
+    Ok((chunks, content_hash, acl_groups))
+}
+
 /// Lists files under `root` as (absolute path, source id). The source id is the path relative to
 /// the root with forward slashes, so ids are stable across operating systems.
-fn scan(root: &Path) -> Result<Vec<(PathBuf, String)>, IngestError> {
+pub fn scan(root: &Path) -> Result<Vec<(PathBuf, String)>, IngestError> {
     let io = |source| IngestError::Io {
         path: root.display().to_string(),
         source,

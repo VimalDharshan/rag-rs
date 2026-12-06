@@ -9,7 +9,7 @@ pub mod pipeline;
 pub use chunker::Chunker;
 pub use loader::{LoadedDocument, SourceKind};
 pub use manifest::Manifest;
-pub use pipeline::{IngestOptions, IngestReport, Ingestor};
+pub use pipeline::{IngestOptions, IngestReport, Ingestor, load_chunks, scan};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IngestError {

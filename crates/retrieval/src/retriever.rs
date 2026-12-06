@@ -1,6 +1,6 @@
 use crate::StoreError;
 use crate::fusion::reciprocal_rank_fusion;
-use crate::search::{KeywordSearch, VectorSearch};
+use crate::search::{GraphSearch, KeywordSearch, VectorSearch};
 use rag_core::telemetry::timed;
 use rag_core::{Hit, Query};
 use rag_embed::{EmbedError, Embedder, Reranker};
@@ -18,10 +18,18 @@ pub enum Mode {
     Hybrid,
     /// Hybrid, then a cross-encoder reorders the best candidates.
     HybridRerank,
+    /// Vector, BM25 and knowledge-graph lists merged with reciprocal rank fusion.
+    HybridGraph,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 4] = [Mode::Vector, Mode::Bm25, Mode::Hybrid, Mode::HybridRerank];
+    pub const ALL: [Mode; 5] = [
+        Mode::Vector,
+        Mode::Bm25,
+        Mode::Hybrid,
+        Mode::HybridRerank,
+        Mode::HybridGraph,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -29,6 +37,7 @@ impl Mode {
             Mode::Bm25 => "bm25",
             Mode::Hybrid => "hybrid",
             Mode::HybridRerank => "hybrid+rerank",
+            Mode::HybridGraph => "hybrid+graph",
         }
     }
 }
@@ -41,7 +50,7 @@ impl std::str::FromStr for Mode {
             .into_iter()
             .find(|m| m.name() == s)
             .ok_or_else(|| {
-                format!("unknown mode `{s}`; expected vector, bm25, hybrid or hybrid+rerank")
+                format!("unknown mode `{s}`; expected vector, bm25, hybrid, hybrid+rerank or hybrid+graph")
             })
     }
 }
@@ -72,6 +81,8 @@ pub enum RetrievalError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Embed(#[from] EmbedError),
+    #[error("mode hybrid+graph needs a graph, but none is configured")]
+    NoGraph,
     #[error("mode hybrid+rerank needs a reranker, but none is configured")]
     NoReranker,
     #[error("blocking task failed: {0}")]
@@ -83,6 +94,7 @@ pub struct Retriever<V, K> {
     pub vector: V,
     pub keyword: Arc<K>,
     pub reranker: Option<Arc<dyn Reranker>>,
+    pub graph: Option<Arc<dyn GraphSearch>>,
     pub config: RetrieverConfig,
 }
 
@@ -95,7 +107,10 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         let groups = &query.principal.groups;
         let n = self.config.candidates.max(query.top_k);
 
-        let dense = if matches!(mode, Mode::Vector | Mode::Hybrid | Mode::HybridRerank) {
+        let dense = if matches!(
+            mode,
+            Mode::Vector | Mode::Hybrid | Mode::HybridRerank | Mode::HybridGraph
+        ) {
             let embedder = Arc::clone(&self.embedder);
             let text = query.text.clone();
             let vector = timed("embed", async {
@@ -108,7 +123,10 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         } else {
             Vec::new()
         };
-        let sparse = if matches!(mode, Mode::Bm25 | Mode::Hybrid | Mode::HybridRerank) {
+        let sparse = if matches!(
+            mode,
+            Mode::Bm25 | Mode::Hybrid | Mode::HybridRerank | Mode::HybridGraph
+        ) {
             let keyword = Arc::clone(&self.keyword);
             let (text, groups) = (query.text.clone(), groups.clone());
             timed("keyword_search", async {
@@ -117,6 +135,12 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
                     .map_err(|e| RetrievalError::Join(e.to_string()))
             })
             .await??
+        } else {
+            Vec::new()
+        };
+        let graph = if mode == Mode::HybridGraph {
+            let g = self.graph.as_ref().ok_or(RetrievalError::NoGraph)?;
+            timed("graph_search", g.search(&query.text, groups, n)).await?
         } else {
             Vec::new()
         };
@@ -129,6 +153,7 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         let mut hits = match mode {
             Mode::Vector => dense,
             Mode::Bm25 => sparse,
+            Mode::HybridGraph => reciprocal_rank_fusion(&[dense, sparse, graph], self.config.rrf_k),
             Mode::Hybrid | Mode::HybridRerank => {
                 timed("fuse", async {
                     reciprocal_rank_fusion(&[dense, sparse], self.config.rrf_k)
@@ -243,6 +268,7 @@ mod tests {
             vector: FakeVector(dense, calls.clone()),
             keyword: Arc::new(FakeKeyword(sparse, calls.clone())),
             reranker: reranker.then(|| Arc::new(KeywordReranker) as Arc<dyn Reranker>),
+            graph: None,
             config: RetrieverConfig::default(),
         };
         (r, calls)
@@ -293,6 +319,51 @@ mod tests {
             .unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].source, "b");
+    }
+
+    struct FakeGraph(Vec<Hit>, Calls);
+    impl GraphSearch for FakeGraph {
+        fn search<'a>(
+            &'a self,
+            _: &'a str,
+            groups: &'a [String],
+            _: usize,
+        ) -> futures::future::BoxFuture<'a, Result<Vec<Hit>, crate::StoreError>> {
+            self.1.lock().unwrap().push(groups.to_vec());
+            let hits = self.0.clone();
+            Box::pin(async move { Ok(hits) })
+        }
+    }
+
+    #[tokio::test]
+    async fn graph_mode_fuses_a_third_list_and_passes_groups() {
+        let shared = hit("shared", "x");
+        let (mut r, calls) = retriever(vec![hit("a", "a")], vec![hit("b", "b")], false);
+        r.graph = Some(Arc::new(FakeGraph(
+            vec![shared.clone(), hit("a", "a")],
+            calls.clone(),
+        )));
+        let out = r
+            .search(&query(5, &["g1"]), Mode::HybridGraph)
+            .await
+            .unwrap();
+        let sources: Vec<_> = out.iter().map(|h| h.source.as_str()).collect();
+        // `a` is in two lists, so it outranks the graph-only and keyword-only hits.
+        assert_eq!(sources[0], "a");
+        assert!(sources.contains(&"shared") && sources.contains(&"b"));
+        assert!(
+            calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|g| g == &["g1".to_string()])
+        );
+
+        let (r2, _) = retriever(vec![], vec![], false);
+        assert!(matches!(
+            r2.search(&query(1, &["g"]), Mode::HybridGraph).await,
+            Err(RetrievalError::NoGraph)
+        ));
     }
 
     #[tokio::test]
