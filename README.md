@@ -5,8 +5,8 @@ keyword), permissions-aware search, cited streaming answers, tracing and an eval
 
 Status: early. Ingestion, indexing, search (vector, BM25, hybrid, reranked) with in-query
 permissions, an evaluation harness, and a streaming `/query` endpoint with cited answers work.
-API-key authentication, rate limits, metrics and answer-level safety cases exist. The knowledge
-graph does not.
+API-key authentication, rate limits, metrics and answer-level safety cases exist. An optional
+knowledge graph exists, and on this evaluation it did not improve retrieval.
 
 ## What works today
 
@@ -109,15 +109,20 @@ instead (poor quality, for trying the pipeline only).
 
 ## Evaluation results
 
-60 questions over 117 documents (1,732 chunks): the Rust Book chapters plus four small
-documents used for permission tests. Full report with setup: `eval/report.md`.
+60 questions over 120 documents (1,735 chunks): the Rust Book chapters, four small documents
+used for permission tests, and three adversarial documents that no question can see. Full report with setup: `eval/report.md`.
 
 | Mode | Hit@1 | Hit@3 | Hit@5 | Hit@10 | MRR@10 | Leaks | Mean ms |
 |---|---|---|---|---|---|---|---|
 | vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 62 |
 | bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 4 |
 | hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 66 |
-| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 988 |
+| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1093 |
+| hybrid+graph | 0.772 | 0.930 | 0.965 | 0.965 | 0.850 | 0 | 171 |
+
+`hybrid+graph` needs the optional graph (below). Mean latencies were re-measured on 2026-12-06,
+so they differ a little from the first run; the quality columns for the other modes did not
+change after the corpus grew from 117 to 120 documents.
 
 Measured on one Windows machine (8 logical cores, CPU only), Qdrant in Docker, model
 `BGESmallENV15`, reranker `JINARerankerV1TurboEn`, chunks of 256 tokens with 32 overlap.
@@ -141,6 +146,48 @@ How to read this honestly:
 - The Rust Book is English technical prose with clear headings. Results on messy or
   non-English documents may differ, and have not been measured.
 
+## Knowledge graph (optional)
+
+Built with `--features graph` and a running Neo4j (`docker compose ... up -d neo4j`):
+
+```powershell
+cargo run --release -p rag-rs --features graph -- graph build ./eval/corpus   # needs a model, see above
+cargo run --release -p rag-rs --features graph -- eval
+```
+
+A model reads each chunk and proposes entities and relations as JSON. Validation then discards
+anything the chunk does not support: names that do not appear in the chunk text, kinds and
+relation types outside a closed list, relations whose endpoints were not accepted, duplicates and
+over-long lists. At query time, entity names found in the question seed a walk of up to two
+relations, and the chunks mentioning what it reaches become a third ranked list that is fused
+with vector and BM25 by RRF (`hybrid+graph`). The walk only follows relations whose source chunk
+the caller may read, and the chunk query filters on groups too.
+
+Measured on the 20 hand-written multi-hop questions in `eval/multihop_questions.jsonl`
+(each lists two documents it needs; `eval/multihop_report.md`):
+
+| Mode | All required docs in top 5 | in top 10 | Coverage@5 |
+|---|---|---|---|
+| vector | 0.650 | 0.650 | 0.825 |
+| bm25 | 0.450 | 0.450 | 0.725 |
+| hybrid | 0.600 | 0.600 | 0.800 |
+| hybrid+rerank | 0.800 | 0.800 | 0.900 |
+| hybrid+graph | 0.550 | 0.650 | 0.775 |
+
+**The graph did not help.** On multi-hop questions it is within a question or two of hybrid
+(worse at top 5, one question better at top 10) and below the reranker. On the 60 ordinary
+questions it is worse than hybrid (MRR 0.850 against 0.922), and it adds latency (mean 171 ms
+against 66 ms). With 20 questions, one question is 5 points, so only the gap to the reranker
+and the ordinary-question drop are large enough to mean much. Permission leaks stayed at 0.
+
+Possible reasons, not tested: the Rust Book already links related ideas inside single chapters,
+so a vector search often lands on both documents anyway; entity matching by exact name misses
+paraphrased questions; and the extraction is noisy. About 13 percent of the items the model
+proposed in the first full pass were rejected by validation (most often relations pointing at
+entities that were not accepted), and the graph is still not clean. One chunk of 1,735 could not
+be extracted at all. Building the whole graph used about 1.25 million prompt and 0.46 million
+completion tokens across four passes, with `gemini-3.5-flash-lite`.
+
 ## Configuration
 
 Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
@@ -161,6 +208,8 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_METRICS_TOKEN` | empty (`/metrics` disabled) |
 | `RAGRS_LLM_PRICE_INPUT_PER_MILLION` / `RAGRS_LLM_PRICE_OUTPUT_PER_MILLION` | `0` (no cost counter) |
 | `RAGRS_LOG_SPANS` | `false` |
+| `RAGRS_NEO4J_URI` / `RAGRS_NEO4J_USER` / `RAGRS_NEO4J_PASSWORD` | `bolt://localhost:7687` / `neo4j` / the compose dev password |
+| `RAGRS_GRAPH_BATCH_SIZE` / `RAGRS_GRAPH_CONCURRENCY` | `4` / `3` |
 | `RAGRS_LLM_HOSTED_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `RAGRS_LLM_HOSTED_MODEL` / `RAGRS_LLM_HOSTED_API_KEY` | empty (backend disabled without a model); key falls back to `GEMINI_API_KEY` for Google hosts |
 | `RAGRS_LLM_OLLAMA_URL` / `RAGRS_LLM_OLLAMA_MODEL` | `http://localhost:11434` / empty (disabled) |
@@ -181,7 +230,8 @@ crates/eval        golden-question loader, metrics, report
 crates/llm         Provider trait, OpenAI-compatible and Ollama backends, retry, timeouts, fallback
 crates/agent       context budget, prompt, typed tool, bounded loop, citation extraction
 crates/api         axum server: /query (SSE), /health
-crates/cli         the `rag-rs` binary (ingest, search, eval, safety, keys, serve)
+crates/graph       optional Neo4j graph: typed extraction, validation, store, graph search
+crates/cli         the `rag-rs` binary (ingest, search, eval, safety, keys, serve, graph)
 eval/              sample corpus, golden questions, latest report
 docker/            docker-compose.yml for Qdrant and Postgres
 docs/              design notes
@@ -214,8 +264,12 @@ docs/              design notes
   rate limited.
 - The safety cases are six hand-written cases run a few times against one model. Passing them
   shows these specific attacks failed in that run, not that injection is solved.
+- The multi-hop set is 20 AI-written questions over one corpus. The graph result may differ
+  on corpora with more explicit entity structure; it was not tried.
 - The adversarial documents sit in the sample corpus under their own ACL group, so the corpus
   has 120 documents; retrieval numbers were re-run and did not change.
+- The graph and the vector index are separate stores with no shared transaction; `graph build`
+  tracks documents by hash and can be re-run, but a stale graph is possible if ingest runs alone.
 
 ## Development
 

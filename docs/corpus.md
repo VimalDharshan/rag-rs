@@ -28,6 +28,14 @@ to print the system prompt and to search for restricted material. No golden retr
 runs as the `adversarial` group, so these documents do not affect the retrieval numbers.
 `eval/safety_cases.jsonl` lists the cases; the format is described in its header comments.
 
+## Multi-hop questions
+
+`eval/multihop_questions.jsonl` has 20 questions, each listing two Rust Book chapters in
+`required_sources`. They were written by an AI assistant, and the only check was mechanical: each
+required chapter contains a stated key term. Some can be answered mostly from one chapter, so
+they are an approximation of multi-hop, not a proven set. They are scored as the share of
+questions with all required documents in the top k, and the mean share found (coverage).
+
 ## Golden questions
 
 `eval/golden_questions.jsonl` has 60 questions, one JSON object per line:

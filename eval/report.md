@@ -7,22 +7,23 @@ documents returned to a user who must not see them; it must be 0.
 
 | Mode | Hit@1 | Hit@3 | Hit@5 | Hit@10 | MRR@10 | Leaks | Mean ms | p95 ms |
 |---|---|---|---|---|---|---|---|---|
-| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 64 | 76 |
+| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 62 | 71 |
 | bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 5 | 6 |
-| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 67 | 79 |
-| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1045 | 1261 |
+| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 66 | 74 |
+| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1093 | 1342 |
+| hybrid+graph | 0.772 | 0.930 | 0.965 | 0.965 | 0.850 | 0 | 171 | 303 |
 
 ## MRR@10 by question category
 
-| Category | Questions | vector | bm25 | hybrid | hybrid+rerank |
-|---|---|---|---|---|---|
-| access | 4 | 1.000 | 0.750 | 1.000 | 1.000 |
-| lexical | 29 | 0.983 | 0.983 | 1.000 | 0.966 |
-| paraphrase | 24 | 0.835 | 0.631 | 0.814 | 0.800 |
+| Category | Questions | vector | bm25 | hybrid | hybrid+rerank | hybrid+graph |
+|---|---|---|---|---|---|---|
+| access | 4 | 1.000 | 0.750 | 1.000 | 1.000 | 1.000 |
+| lexical | 29 | 0.983 | 0.983 | 1.000 | 0.966 | 0.938 |
+| paraphrase | 24 | 0.835 | 0.631 | 0.814 | 0.800 | 0.719 |
 
 ## Setup
 
-- Date (UTC): 2026-12-05 11:56
+- Date (UTC): 2026-12-06 06:11
 - Machine: windows x86_64, 8 logical cores, AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD
 - Corpus: 120 documents, 1735 chunks, chunking `tokens:256:32`
 - Questions: 60 (57 answerable)
