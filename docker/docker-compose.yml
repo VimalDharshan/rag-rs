@@ -15,21 +15,25 @@ services:
       timeout: 3s
       retries: 20
 
-  postgres:
-    image: postgres:17-alpine
+  # The server itself. Not started by a plain `up`; see "Run everything in containers" in the README.
+  rag-rs:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      qdrant:
+        condition: service_healthy
     environment:
-      POSTGRES_USER: rag_rs
-      POSTGRES_PASSWORD: rag_rs
-      POSTGRES_DB: rag_rs
+      RAGRS_QDRANT_URL: http://qdrant:6334
+      RAGRS_LLM_HOSTED_MODEL: ${RAGRS_LLM_HOSTED_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
-      - "5432:5432"
+      # Loopback only: callers are authenticated by API key but traffic is not encrypted.
+      - "127.0.0.1:8080:8080"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rag_rs -d rag_rs"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      - app_data:/data
+      - ../eval/corpus:/corpus:ro
 
   # Only needed for the optional graph retrieval (`--features graph`).
   neo4j:
@@ -50,6 +54,6 @@ services:
       retries: 20
 
 volumes:
+  app_data:
   neo4j_data:
   qdrant_data:
-  postgres_data:
