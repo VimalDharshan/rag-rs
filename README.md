@@ -61,7 +61,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d
 ```
 
 The server listens on `127.0.0.1:8080` only; there is no TLS, so put a TLS terminator in front
-of anything wider. No prebuilt image is published. The Dockerfile has not yet completed a build on the author machine (Docker had 3.8 GB of memory); treat it as untested.
+of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB image; Debian trixie is needed for the prebuilt ONNX Runtime) and `rag-rs status` ran inside it against Qdrant; ingest and serve in the container were not exercised.
 
 ## What it does
 
