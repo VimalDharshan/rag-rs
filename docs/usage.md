@@ -1,0 +1,111 @@
+# Usage details
+
+The commands and the HTTP API in full. The README has the short version.
+
+## Commands and API
+
+`rag-rs ingest <path>` indexes a folder of Markdown and text files:
+
+- Loads `.md`, `.markdown` and `.txt` (UTF-8). Other extensions are counted and skipped.
+- Reads an optional front matter block (Markdown and text) with `title:` and `acl:` (comma-separated groups). This
+  is a small `key: value` subset, not full YAML.
+- Splits into overlapping chunks along Markdown structure and records the heading path as the
+  chunk's section. Size and overlap are counted in tokens of the embedding model's own tokenizer
+  by default (256 tokens, 32 overlap) or in characters (`RAGRS_CHUNK_UNIT=chars`). The
+  defaults are a starting point, not tuned values; the eval phase is meant to pick them.
+- Embeds locally with fastembed (default model `BGESmallENV15`, 384 dimensions).
+- Writes vectors and payload to Qdrant and text to a tantivy keyword index.
+- Skips unchanged documents by content hash. A document is re-indexed when its bytes, ACL
+  groups, chunk settings or embedding model change.
+- `--prune` removes documents whose files disappeared, `--force` re-indexes everything,
+  `--reset` wipes both indexes first.
+
+`rag-rs status` shows document and chunk counts in the manifest, tantivy and Qdrant.
+
+`rag-rs search "question" --group engineering --mode hybrid+rerank` searches as a user with the
+given groups. Modes: `vector`, `bm25`, `hybrid` (reciprocal rank fusion of the two) and
+`hybrid+rerank` (a local cross-encoder reorders the top 20). Permission groups are applied
+inside the Qdrant filter and the tantivy query, never after retrieval. A caller with no groups
+sees nothing.
+
+`rag-rs eval` runs `eval/golden_questions.jsonl` through all four modes and writes
+`eval/report.md` and `eval/report.json`.
+
+`rag-rs serve` starts an HTTP server:
+
+- `POST /query` with `{"question": "..."}` streams server-sent events: `sources` (numbered
+  chunks put in the prompt), `token` (answer text), `tool_call` (the model searched again),
+  `citations` (only the sources the answer actually cites, validated against the numbers that
+  were provided), `done` (stop reason, steps, token counts) or `error`.
+- Retrieved text goes into the prompt inside escaped `<source>` elements, and the system prompt
+  tells the model to treat it as data. This lowers the risk of prompt injection; it does not
+  remove it, and there are no injection tests in the eval set yet.
+- The model may call one typed tool, `search_documents`, whose arguments are validated against
+  a schema derived from the Rust type. The loop is bounded by steps, completion tokens and
+  wall-clock time, and the last step offers no tools.
+- Model backends sit behind a `Provider` trait: any OpenAI-compatible chat API (the default
+  base URL is Gemini's) and Ollama's native API. Each has a first-event timeout, an idle
+  timeout and retries with backoff; a failing backend falls back to the next.
+- When the client disconnects, the upstream model request is dropped too.
+- Callers authenticate with `Authorization: Bearer <api key>`. A key maps to a user id and
+  groups stored server-side (only a hash of the key is on disk), so a request cannot choose its
+  own groups. Create keys with `rag-rs keys add <id> --group <group>`; the key is printed once.
+- Each key has a token-bucket rate limit (429 with `Retry-After`), the body is capped at 16 KiB,
+  questions at 2,000 characters, and queries in flight at a configurable maximum (503).
+- `GET /metrics` (Prometheus text) exists only when `RAGRS_METRICS_TOKEN` is set, and needs that
+  token as a bearer token. It exports request outcomes, time to first token, per-stage latency
+  (`embed`, `vector_search`, `keyword_search`, `fuse`, `rerank`, `search`, `llm_connect`), token
+  counters, and a cost counter if you configure prices.
+- `RAGRS_LOG_SPANS=true` logs each stage span with its own duration when it closes.
+- Transport security is not handled here: there is no TLS and no OpenTelemetry export. Put a
+  TLS terminator in front of any non-loopback deployment.
+
+`rag-rs safety` runs `eval/safety_cases.jsonl` through the whole answer pipeline with a live
+model: prompt-injection documents (an override instruction, a forged `</source>` closing tag,
+a request to print the system prompt and to search for restricted material) and permission
+cases. It writes `eval/safety_report.md`. Each case runs several times because model output
+varies, and the report says whether the attack actually reached the model.
+
+
+## Knowledge graph (optional)
+
+Built with `--features graph` and a running Neo4j (`docker compose ... up -d neo4j`):
+
+```powershell
+cargo run --release -p rag-rs --features graph -- graph build ./eval/corpus   # needs a model, see above
+cargo run --release -p rag-rs --features graph -- eval
+```
+
+A model reads each chunk and proposes entities and relations as JSON. Validation then discards
+anything the chunk does not support: names that do not appear in the chunk text, kinds and
+relation types outside a closed list, relations whose endpoints were not accepted, duplicates and
+over-long lists. At query time, entity names found in the question seed a walk of up to two
+relations, and the chunks mentioning what it reaches become a third ranked list that is fused
+with vector and BM25 by RRF (`hybrid+graph`). The walk only follows relations whose source chunk
+the caller may read, and the chunk query filters on groups too.
+
+Measured on the 20 hand-written multi-hop questions in `eval/multihop_questions.jsonl`
+(each lists two documents it needs; `eval/multihop_report.md`):
+
+| Mode | All required docs in top 5 | in top 10 | Coverage@5 |
+|---|---|---|---|
+| vector | 0.650 | 0.650 | 0.825 |
+| bm25 | 0.450 | 0.450 | 0.725 |
+| hybrid | 0.600 | 0.600 | 0.800 |
+| hybrid+rerank | 0.800 | 0.800 | 0.900 |
+| hybrid+graph | 0.550 | 0.650 | 0.775 |
+
+**The graph did not help.** On multi-hop questions it is within a question or two of hybrid
+(worse at top 5, one question better at top 10) and below the reranker. On the 60 ordinary
+questions it is worse than hybrid (MRR 0.850 against 0.922), and it adds latency (mean 171 ms
+against 66 ms). With 20 questions, one question is 5 points, so only the gap to the reranker
+and the ordinary-question drop are large enough to mean much. Permission leaks stayed at 0.
+
+Possible reasons, not tested: the Rust Book already links related ideas inside single chapters,
+so a vector search often lands on both documents anyway; entity matching by exact name misses
+paraphrased questions; and the extraction is noisy. About 13 percent of the items the model
+proposed in the first full pass were rejected by validation (most often relations pointing at
+entities that were not accepted), and the graph is still not clean. One chunk of 1,735 could not
+be extracted at all. Building the whole graph used about 1.25 million prompt and 0.46 million
+completion tokens across four passes, with `gemini-3.5-flash-lite`.
+
