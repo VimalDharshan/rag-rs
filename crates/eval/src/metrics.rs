@@ -14,6 +14,9 @@ pub struct QuestionOutcome {
     pub answerable: bool,
     /// 1-based rank of the first expected source among the distinct sources returned.
     pub first_relevant_rank: Option<usize>,
+    /// For multi-hop questions: the 1-based rank of each required document, `None` if absent.
+    /// Empty for ordinary questions.
+    pub required_ranks: Vec<Option<usize>>,
     /// Number of forbidden sources found in the results. Must be zero.
     pub leaked: usize,
     pub latency_ms: f64,
@@ -35,6 +38,14 @@ pub fn first_relevant_rank(ranked: &[&str], expected: &[String]) -> Option<usize
         .map(|p| p + 1)
 }
 
+/// Rank of each required source among the distinct sources returned.
+pub fn required_ranks(ranked: &[&str], required: &[String]) -> Vec<Option<usize>> {
+    required
+        .iter()
+        .map(|r| ranked.iter().position(|s| s == r).map(|p| p + 1))
+        .collect()
+}
+
 pub fn count_leaks(ranked: &[&str], forbidden: &[String]) -> usize {
     ranked
         .iter()
@@ -52,9 +63,60 @@ pub struct ModeMetrics {
     /// [`HIT_KS`].
     pub hit_at: Vec<(usize, f64)>,
     pub mrr_at_10: f64,
+    /// Present when some questions list `required_sources`.
+    pub multihop: Option<MultiHopMetrics>,
     pub leaks: usize,
     pub mean_latency_ms: f64,
     pub p95_latency_ms: f64,
+}
+
+/// Scores for questions that need several documents.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MultiHopMetrics {
+    pub questions: usize,
+    /// Share of questions where every required document is in the top 5 / top 10.
+    pub all_at_5: f64,
+    pub all_at_10: f64,
+    /// Mean share of required documents found in the top 5 / top 10.
+    pub coverage_at_5: f64,
+    pub coverage_at_10: f64,
+}
+
+fn multihop(outcomes: &[QuestionOutcome]) -> Option<MultiHopMetrics> {
+    let qs: Vec<&QuestionOutcome> = outcomes
+        .iter()
+        .filter(|o| !o.required_ranks.is_empty())
+        .collect();
+    if qs.is_empty() {
+        return None;
+    }
+    let n = qs.len() as f64;
+    let all = |k: usize| {
+        qs.iter()
+            .filter(|o| o.required_ranks.iter().all(|r| r.is_some_and(|r| r <= k)))
+            .count() as f64
+            / n
+    };
+    let cov = |k: usize| {
+        qs.iter()
+            .map(|o| {
+                let found = o
+                    .required_ranks
+                    .iter()
+                    .filter(|r| r.is_some_and(|r| r <= k))
+                    .count();
+                found as f64 / o.required_ranks.len() as f64
+            })
+            .fold(0.0, |a, x| a + x)
+            / n
+    };
+    Some(MultiHopMetrics {
+        questions: qs.len(),
+        all_at_5: all(5),
+        all_at_10: all(10),
+        coverage_at_5: cov(5),
+        coverage_at_10: cov(10),
+    })
 }
 
 pub fn aggregate(mode: &str, outcomes: &[QuestionOutcome]) -> ModeMetrics {
@@ -90,6 +152,7 @@ pub fn aggregate(mode: &str, outcomes: &[QuestionOutcome]) -> ModeMetrics {
         answerable: answerable.len(),
         hit_at,
         mrr_at_10: mrr,
+        multihop: multihop(outcomes),
         leaks: outcomes.iter().map(|o| o.leaked).sum(),
         mean_latency_ms: mean,
         p95_latency_ms: p95,
@@ -110,6 +173,7 @@ mod tests {
             category: None,
             answerable,
             first_relevant_rank: rank,
+            required_ranks: vec![],
             leaked,
             latency_ms: ms,
         }
@@ -118,6 +182,35 @@ mod tests {
     #[test]
     fn chunks_collapse_to_documents_by_first_appearance() {
         assert_eq!(distinct_sources(["a", "b", "a", "c", "b"]), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn multihop_all_and_coverage() {
+        let mk = |ranks: Vec<Option<usize>>| QuestionOutcome {
+            required_ranks: ranks,
+            ..outcome(Some(1), true, 0, 1.0)
+        };
+        let m = aggregate(
+            "x",
+            &[
+                mk(vec![Some(1), Some(4)]),     // all within 5
+                mk(vec![Some(2), Some(8)]),     // all within 10 only
+                mk(vec![Some(3), None]),        // one missing
+                outcome(Some(1), true, 0, 1.0), // ordinary question is ignored
+            ],
+        )
+        .multihop
+        .unwrap();
+        assert_eq!(m.questions, 3);
+        assert!((m.all_at_5 - 1.0 / 3.0).abs() < 1e-9);
+        assert!((m.all_at_10 - 2.0 / 3.0).abs() < 1e-9);
+        assert!((m.coverage_at_5 - (1.0 + 0.5 + 0.5) / 3.0).abs() < 1e-9);
+        assert!((m.coverage_at_10 - (1.0 + 1.0 + 0.5) / 3.0).abs() < 1e-9);
+        assert!(
+            aggregate("y", &[outcome(Some(1), true, 0, 1.0)])
+                .multihop
+                .is_none()
+        );
     }
 
     #[test]

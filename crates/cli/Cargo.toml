@@ -14,11 +14,13 @@ rag-agent.workspace = true
 rag-api.workspace = true
 rag-core.workspace = true
 rag-embed.workspace = true
+rag-graph = { workspace = true, optional = true }
 rag-ingest.workspace = true
 rag-llm.workspace = true
 rag-retrieval.workspace = true
 rag-eval.workspace = true
 serde_json.workspace = true
+blake3.workspace = true
 serde.workspace = true
 futures.workspace = true
 anyhow.workspace = true
@@ -27,6 +29,10 @@ tokio.workspace = true
 tracing.workspace = true
 axum.workspace = true
 metrics-exporter-prometheus.workspace = true
+
+[features]
+# Knowledge-graph retrieval (needs Neo4j). Off by default.
+graph = ["dep:rag-graph"]
 
 [lints]
 workspace = true

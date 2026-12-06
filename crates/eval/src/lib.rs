@@ -6,7 +6,7 @@ pub mod report;
 pub mod runner;
 
 pub use golden::GoldenQuestion;
-pub use metrics::{ModeMetrics, QuestionOutcome};
+pub use metrics::{ModeMetrics, MultiHopMetrics, QuestionOutcome};
 pub use report::{Environment, Report};
 pub use runner::run_mode;
 

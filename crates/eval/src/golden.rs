@@ -15,6 +15,10 @@ pub struct GoldenQuestion {
     /// for questions that must NOT be answerable by this user.
     #[serde(default)]
     pub expected_sources: Vec<String>,
+    /// Multi-hop questions: every one of these documents is needed for a full answer. Scored as
+    /// coverage (how many are in the top k) and "all found", separately from `expected_sources`.
+    #[serde(default)]
+    pub required_sources: Vec<String>,
     /// Sources that must never appear in the results (the permission leak check).
     #[serde(default)]
     pub forbidden_sources: Vec<String>,

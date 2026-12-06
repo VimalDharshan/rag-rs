@@ -80,6 +80,35 @@ impl Report {
             );
         }
 
+        if self.modes.iter().any(|m| m.multihop.is_some()) {
+            let _ = writeln!(s, "\n## Multi-hop questions\n");
+            let _ = writeln!(
+                s,
+                "Each question lists several documents it needs. All@k is the share of questions \
+                 with every required document in the top k distinct documents; Coverage@k is the \
+                 mean share of required documents found in the top k.\n"
+            );
+            let _ = writeln!(
+                s,
+                "| Mode | Questions | All@5 | All@10 | Coverage@5 | Coverage@10 |"
+            );
+            let _ = writeln!(s, "|---|---|---|---|---|---|");
+            for m in &self.modes {
+                if let Some(h) = &m.multihop {
+                    let _ = writeln!(
+                        s,
+                        "| {} | {} | {:.3} | {:.3} | {:.3} | {:.3} |",
+                        m.mode,
+                        h.questions,
+                        h.all_at_5,
+                        h.all_at_10,
+                        h.coverage_at_5,
+                        h.coverage_at_10
+                    );
+                }
+            }
+        }
+
         let categories: Vec<String> = self
             .outcomes
             .values()
@@ -202,6 +231,7 @@ mod tests {
             category: Some(cat.into()),
             answerable: true,
             first_relevant_rank: rank,
+            required_ranks: vec![],
             leaked: 0,
             latency_ms: 5.0,
         }

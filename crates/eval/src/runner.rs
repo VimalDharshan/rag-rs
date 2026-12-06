@@ -1,6 +1,8 @@
 use crate::EvalError;
 use crate::golden::GoldenQuestion;
-use crate::metrics::{QuestionOutcome, count_leaks, distinct_sources, first_relevant_rank};
+use crate::metrics::{
+    QuestionOutcome, count_leaks, distinct_sources, first_relevant_rank, required_ranks,
+};
 use rag_core::{Principal, Query};
 use rag_retrieval::{KeywordSearch, Mode, Retriever, VectorSearch};
 use std::time::Instant;
@@ -37,6 +39,7 @@ where
             category: q.category.clone(),
             answerable: !q.expected_sources.is_empty(),
             first_relevant_rank: rank,
+            required_ranks: required_ranks(&ranked, &q.required_sources),
             leaked,
             latency_ms,
         });

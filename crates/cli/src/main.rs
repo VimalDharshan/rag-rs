@@ -1,3 +1,5 @@
+#[cfg(feature = "graph")]
+mod graph_cmd;
 mod safety;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -77,6 +79,12 @@ enum Command {
         #[arg(long, default_value = "hybrid")]
         mode: Mode,
     },
+    /// Build and inspect the knowledge graph (needs `--features graph` and Neo4j).
+    #[cfg(feature = "graph")]
+    Graph {
+        #[command(subcommand)]
+        action: GraphAction,
+    },
     /// Manage API keys for the server.
     Keys {
         #[command(subcommand)]
@@ -90,6 +98,28 @@ enum Command {
         #[arg(long, default_value = "eval/report.md")]
         out: PathBuf,
     },
+}
+
+#[cfg(feature = "graph")]
+#[derive(Subcommand)]
+enum GraphAction {
+    /// Extract entities and relations with the configured model and store them in Neo4j.
+    Build {
+        path: PathBuf,
+        #[arg(long = "acl-group", default_value = "public")]
+        acl_groups: Vec<String>,
+        /// Build at most this many documents (the rest are left for a later run).
+        #[arg(long)]
+        limit: Option<usize>,
+        #[arg(long)]
+        force: bool,
+        #[arg(long)]
+        prune: bool,
+    },
+    /// Counts of what the graph holds.
+    Status,
+    /// Delete everything in the graph database.
+    Reset,
 }
 
 #[derive(Subcommand)]
@@ -132,6 +162,18 @@ async fn main() -> Result<()> {
             repeats,
             mode,
         } => safety_cmd(&settings, &cases, &out, repeats, mode).await,
+        #[cfg(feature = "graph")]
+        Command::Graph { action } => match action {
+            GraphAction::Build {
+                path,
+                acl_groups,
+                limit,
+                force,
+                prune,
+            } => graph_cmd::build(&settings, &path, acl_groups, limit, force, prune).await,
+            GraphAction::Status => graph_cmd::status(&settings).await,
+            GraphAction::Reset => graph_cmd::reset(&settings).await,
+        },
         Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
         Command::Eval { golden, out } => eval(&settings, &golden, &out).await,
@@ -139,7 +181,7 @@ async fn main() -> Result<()> {
 }
 
 /// `hash` selects the offline test embedder; anything else is a fastembed model name.
-async fn build_embedder(settings: &Settings) -> Result<Arc<dyn Embedder>> {
+pub(crate) async fn build_embedder(settings: &Settings) -> Result<Arc<dyn Embedder>> {
     if settings.embed_model.eq_ignore_ascii_case("hash") {
         tracing::warn!("using the hash test embedder; retrieval quality will be poor");
         return Ok(Arc::new(HashEmbedder::new(384)));
@@ -150,6 +192,17 @@ async fn build_embedder(settings: &Settings) -> Result<Arc<dyn Embedder>> {
         .await?
         .with_context(|| format!("loading embedding model `{}`", settings.embed_model))?;
     Ok(Arc::new(embedder))
+}
+
+pub(crate) fn build_chunker(settings: &Settings, embedder: &Arc<dyn Embedder>) -> Result<Chunker> {
+    Chunker::from_settings(
+        settings.chunk_unit,
+        settings.chunk_size,
+        settings.chunk_overlap,
+        embedder.tokenizer(),
+        embedder.max_input_tokens(),
+    )
+    .context("configuring the chunker")
 }
 
 async fn ingest(
@@ -188,14 +241,7 @@ async fn ingest(
         }
     }
 
-    let chunker = Chunker::from_settings(
-        settings.chunk_unit,
-        settings.chunk_size,
-        settings.chunk_overlap,
-        embedder.tokenizer(),
-        embedder.max_input_tokens(),
-    )
-    .context("configuring the chunker")?;
+    let chunker = build_chunker(settings, &embedder)?;
     let mut ingestor = Ingestor {
         vector,
         keyword,
@@ -274,12 +320,24 @@ async fn build_retriever(settings: &Settings) -> Result<(CliRetriever, Option<St
             .with_context(|| format!("loading reranker `{}`", settings.rerank_model))?;
         Some(Arc::new(r))
     };
+    #[cfg(feature = "graph")]
+    let graph: Option<Arc<dyn rag_retrieval::GraphSearch>> =
+        match graph_cmd::connect(settings).await {
+            Ok(store) => Some(Arc::new(store)),
+            Err(e) => {
+                tracing::warn!(error = %e, "graph retrieval unavailable");
+                None
+            }
+        };
+    #[cfg(not(feature = "graph"))]
+    let graph: Option<Arc<dyn rag_retrieval::GraphSearch>> = None;
     let reranker_id = reranker.as_ref().map(|r| r.model_id().to_owned());
     let retriever = Retriever {
         embedder,
         vector,
         keyword: Arc::new(keyword),
         reranker,
+        graph,
         config: RetrieverConfig::default(),
     };
     Ok((retriever, reranker_id))
@@ -325,7 +383,7 @@ async fn search(
 
 /// Builds the model chain: hosted first, local second, each with timeouts and retries.
 /// A backend whose model name is empty is skipped.
-fn build_provider(settings: &Settings) -> Result<Arc<dyn Provider>> {
+pub(crate) fn build_provider(settings: &Settings) -> Result<Arc<dyn Provider>> {
     let policy = Policy {
         first_event_timeout: std::time::Duration::from_secs(settings.llm_first_event_timeout_secs),
         idle_timeout: std::time::Duration::from_secs(settings.llm_idle_timeout_secs),
@@ -507,6 +565,10 @@ async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()>
     let (retriever, reranker_id) = build_retriever(settings).await?;
     let mut runs = Vec::new();
     for mode in Mode::ALL {
+        if mode == Mode::HybridGraph && retriever.graph.is_none() {
+            eprintln!("skipping hybrid+graph: no graph available (build with --features graph)");
+            continue;
+        }
         if mode == Mode::HybridRerank && reranker_id.is_none() {
             eprintln!("skipping hybrid+rerank: no reranker configured");
             continue;
