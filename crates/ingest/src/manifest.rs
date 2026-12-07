@@ -17,11 +17,15 @@ pub struct Manifest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     pub doc_id: DocumentId,
-    /// Hash of the file bytes plus everything else that affects the indexed output (ACL groups,
-    /// chunk settings, embedding model).
+    /// Hash of the file bytes plus everything else that decides what is chunked and embedded
+    /// (chunk settings, embedding model). ACL groups are deliberately not part of it: a change
+    /// to the groups alone is applied in place, without chunking or embedding.
     pub fingerprint: String,
     pub content_hash: String,
     pub chunks: u32,
+    /// ACL groups the indexes currently hold for this document.
+    #[serde(default)]
+    pub acl_groups: Vec<String>,
 }
 
 impl Default for Manifest {
@@ -100,6 +104,7 @@ mod tests {
                 fingerprint: "f".into(),
                 content_hash: "c".into(),
                 chunks: 4,
+                acl_groups: vec!["public".into()],
             },
         );
         m.save(&path).unwrap();

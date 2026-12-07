@@ -26,6 +26,9 @@ pub struct IngestReport {
     pub added: usize,
     pub updated: usize,
     pub unchanged: usize,
+    /// Documents whose content was unchanged and only the ACL groups were rewritten in place.
+    /// `updated` counts full re-indexes.
+    pub acl_updated: usize,
     pub removed: usize,
     /// Files with an extension no loader handles.
     pub unsupported: usize,
@@ -37,7 +40,7 @@ pub struct IngestReport {
 impl IngestReport {
     /// True when the run changed neither index.
     pub fn is_noop(&self) -> bool {
-        self.added == 0 && self.updated == 0 && self.removed == 0
+        self.added == 0 && self.updated == 0 && self.acl_updated == 0 && self.removed == 0
     }
 }
 
@@ -89,6 +92,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                 .await
             {
                 Ok(Outcome::Unchanged) => report.unchanged += 1,
+                Ok(Outcome::AclUpdated) => report.acl_updated += 1,
                 Ok(Outcome::Added(n)) => {
                     report.added += 1;
                     report.chunks_written += n;
@@ -156,16 +160,32 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             .acl_groups
             .clone()
             .unwrap_or_else(|| opts.default_acl_groups.clone());
-        let fingerprint = self.fingerprint(&content_hash, &acl_groups);
+        let fingerprint = self.fingerprint(&content_hash);
+        let doc_id = DocumentId::from_source(source);
 
         let existing = manifest.docs.get(source);
-        if !force && existing.is_some_and(|e| e.fingerprint == fingerprint) {
-            debug!(%source, "unchanged");
-            return Ok(Outcome::Unchanged);
+        if !force && let Some(e) = existing.filter(|e| e.fingerprint == fingerprint) {
+            if normalized(&e.acl_groups) == normalized(&acl_groups) {
+                debug!(%source, "unchanged");
+                return Ok(Outcome::Unchanged);
+            }
+            // Same content, different groups: rewrite the groups where they are stored. No
+            // chunking and no embedding.
+            let expected = e.chunks as usize;
+            self.vector.update_acl(doc_id, &acl_groups).await?;
+            let rewritten = self.keyword.update_acl(doc_id, &acl_groups)?;
+            if rewritten == expected {
+                info!(%source, chunks = expected, "acl groups updated in place");
+                if let Some(entry) = manifest.docs.get_mut(source) {
+                    entry.acl_groups = acl_groups;
+                }
+                return Ok(Outcome::AclUpdated);
+            }
+            // The keyword index does not hold what the manifest says; rebuild the document.
+            warn!(%source, rewritten, expected, "keyword index out of step; re-indexing document");
         }
         let was_indexed = existing.is_some();
 
-        let doc_id = DocumentId::from_source(source);
         let chunks = self
             .chunker
             .chunk(doc_id, &doc, source, &acl_groups, &content_hash);
@@ -192,6 +212,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                 fingerprint,
                 content_hash,
                 chunks: chunks.len() as u32,
+                acl_groups,
             },
         );
         Ok(if was_indexed {
@@ -201,7 +222,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         })
     }
 
-    fn fingerprint(&self, content_hash: &str, acl_groups: &[String]) -> String {
+    fn fingerprint(&self, content_hash: &str) -> String {
         let mut h = blake3::Hasher::new();
         h.update(content_hash.as_bytes());
         h.update(b"\0");
@@ -209,17 +230,18 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         // Chunk settings are part of the fingerprint so changing them re-indexes everything.
         h.update(b"\0");
         h.update(self.chunker.description().as_bytes());
-        h.update(b"\0");
-        for g in acl_groups {
-            h.update(g.as_bytes());
-            h.update(b"\0");
-        }
         h.finalize().to_hex().to_string()
     }
 }
 
+/// Group lists compare as sets: order and duplicates do not change who can see a document.
+fn normalized(groups: &[String]) -> BTreeSet<&str> {
+    groups.iter().map(String::as_str).collect()
+}
+
 enum Outcome {
     Unchanged,
+    AclUpdated,
     Added(usize),
     Updated(usize),
 }
@@ -288,15 +310,26 @@ pub fn scan(root: &Path) -> Result<Vec<(PathBuf, String)>, IngestError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rag_core::{Hit, Principal, Query};
     use rag_embed::{EmbedError, HashEmbedder};
-    use rag_retrieval::{StoreError, TantivyWriter};
+    use rag_retrieval::{
+        Mode, Retriever, RetrieverConfig, StoreError, TantivySearcher, TantivyWriter, VectorSearch,
+    };
     use std::collections::HashMap;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// In-memory stand-in for Qdrant: remembers how many points each document has.
+    struct FakeDoc {
+        chunks: Vec<rag_core::Chunk>,
+        /// The groups the "payload" currently holds. `update_acl` changes only this, never the
+        /// chunks, the same way a Qdrant payload update leaves vectors and other fields alone.
+        acl: Vec<String>,
+    }
+
+    /// In-memory stand-in for Qdrant. It also searches, honouring the stored groups, so tests can
+    /// check who sees what after an ACL change.
     #[derive(Clone, Default)]
-    struct FakeVector(Arc<Mutex<HashMap<DocumentId, usize>>>);
+    struct FakeVector(Arc<Mutex<HashMap<DocumentId, FakeDoc>>>);
 
     impl VectorWriter for FakeVector {
         async fn ensure_ready(&self, _: usize) -> Result<(), StoreError> {
@@ -313,15 +346,68 @@ mod tests {
             vectors: Vec<Vec<f32>>,
         ) -> Result<(), StoreError> {
             assert_eq!(chunks.len(), vectors.len());
-            self.0.lock().unwrap().insert(doc_id, chunks.len());
+            let acl = chunks
+                .first()
+                .map(|c| c.meta.acl_groups.clone())
+                .unwrap_or_default();
+            self.0.lock().unwrap().insert(
+                doc_id,
+                FakeDoc {
+                    chunks: chunks.to_vec(),
+                    acl,
+                },
+            );
             Ok(())
         }
         async fn remove_document(&self, doc_id: DocumentId) -> Result<(), StoreError> {
             self.0.lock().unwrap().remove(&doc_id);
             Ok(())
         }
+        async fn update_acl(
+            &self,
+            doc_id: DocumentId,
+            groups: &[String],
+        ) -> Result<(), StoreError> {
+            if let Some(doc) = self.0.lock().unwrap().get_mut(&doc_id) {
+                doc.acl = groups.to_vec();
+            }
+            Ok(())
+        }
         async fn point_count(&self) -> Result<u64, StoreError> {
-            Ok(self.0.lock().unwrap().values().sum::<usize>() as u64)
+            Ok(self
+                .0
+                .lock()
+                .unwrap()
+                .values()
+                .map(|d| d.chunks.len())
+                .sum::<usize>() as u64)
+        }
+    }
+
+    impl VectorSearch for FakeVector {
+        async fn search(
+            &self,
+            _: Vec<f32>,
+            groups: &[String],
+            limit: usize,
+        ) -> Result<Vec<Hit>, StoreError> {
+            let docs = self.0.lock().unwrap();
+            Ok(docs
+                .values()
+                .filter(|d| d.acl.iter().any(|g| groups.contains(g)))
+                .flat_map(|d| d.chunks.iter())
+                .take(limit)
+                .map(|c| Hit {
+                    chunk_id: c.id,
+                    doc_id: c.doc_id,
+                    source: c.meta.source.clone(),
+                    title: None,
+                    section: None,
+                    page: None,
+                    text: c.text.clone(),
+                    score: 1.0,
+                })
+                .collect())
         }
     }
 
@@ -437,14 +523,127 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn acl_change_triggers_reindex_even_with_same_content() {
+    async fn acl_only_change_updates_groups_without_chunking_or_embedding() {
         let f = Fixture::new();
         f.write("a.md", &LONG.repeat(2));
+        f.write("b.md", &LONG.repeat(3));
         f.run(&opts()).await;
+        let calls = f.calls.load(Ordering::SeqCst);
+        let points = f.vector.point_count().await.unwrap();
+
         let mut o = opts();
         o.default_acl_groups = vec!["staff".into()];
         let r = f.run(&o).await;
-        assert_eq!(r.updated, 1);
+        assert_eq!(
+            (r.added, r.updated, r.acl_updated, r.unchanged),
+            (0, 0, 2, 0)
+        );
+        assert_eq!(r.chunks_written, 0, "nothing is chunked or written again");
+        assert!(!r.is_noop());
+        assert_eq!(
+            f.calls.load(Ordering::SeqCst),
+            calls,
+            "no embedding calls for an ACL-only change"
+        );
+        assert_eq!(f.vector.point_count().await.unwrap(), points);
+
+        let m = Manifest::load(&Manifest::path_in(f.data.path())).unwrap();
+        assert!(m.docs.values().all(|e| e.acl_groups == vec!["staff"]));
+        assert!(
+            f.run(&o).await.is_noop(),
+            "the second run has nothing to do"
+        );
+    }
+
+    #[tokio::test]
+    async fn reordering_or_repeating_groups_is_not_a_change() {
+        let f = Fixture::new();
+        f.write("a.md", &LONG.repeat(2));
+        let mut o = opts();
+        o.default_acl_groups = vec!["public".into(), "staff".into()];
+        f.run(&o).await;
+        o.default_acl_groups = vec!["staff".into(), "public".into(), "staff".into()];
+        assert!(f.run(&o).await.is_noop());
+    }
+
+    #[tokio::test]
+    async fn content_and_acl_change_together_is_a_full_reindex() {
+        let f = Fixture::new();
+        f.write("a.md", &LONG.repeat(2));
+        f.run(&opts()).await;
+        f.write("a.md", &LONG.repeat(3));
+        let mut o = opts();
+        o.default_acl_groups = vec!["staff".into()];
+        let r = f.run(&o).await;
+        assert_eq!((r.updated, r.acl_updated), (1, 0));
+        assert!(r.chunks_written > 0);
+    }
+
+    #[tokio::test]
+    async fn chunk_settings_change_still_reindexes() {
+        let f = Fixture::new();
+        f.write("a.md", &LONG.repeat(4));
+        f.run(&opts()).await;
+        let mut ingestor = Ingestor {
+            vector: f.vector.clone(),
+            keyword: TantivyWriter::open(&f.data.path().join("tantivy")).unwrap(),
+            embedder: Arc::new(HashEmbedder::new(32)),
+            chunker: Chunker::by_chars(120, 10).unwrap(),
+            manifest_path: Manifest::path_in(f.data.path()),
+        };
+        let r = ingestor.run(f.corpus.path(), &opts()).await.unwrap();
+        assert_eq!((r.updated, r.acl_updated), (1, 0));
+    }
+
+    fn query(groups: &[&str]) -> Query {
+        Query {
+            text: "alpha beta".into(),
+            top_k: 5,
+            principal: Principal {
+                id: "u".into(),
+                groups: groups.iter().map(|s| (*s).to_owned()).collect(),
+            },
+        }
+    }
+
+    async fn visible(f: &Fixture, groups: &[&str], mode: Mode) -> Vec<Hit> {
+        let retriever = Retriever {
+            embedder: Arc::new(HashEmbedder::new(32)),
+            vector: f.vector.clone(),
+            keyword: Arc::new(TantivySearcher::open(&f.data.path().join("tantivy")).unwrap()),
+            reranker: None,
+            graph: None,
+            config: RetrieverConfig::default(),
+        };
+        retriever.search(&query(groups), mode).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn acl_only_change_moves_visibility_in_every_search_mode() {
+        let f = Fixture::new();
+        f.write("a.md", &LONG.repeat(2));
+        let mut before = opts();
+        before.default_acl_groups = vec!["sales".into()];
+        f.run(&before).await;
+        let modes = [Mode::Vector, Mode::Bm25, Mode::Hybrid];
+        for mode in modes {
+            assert!(!visible(&f, &["sales"], mode).await.is_empty(), "{mode:?}");
+            assert!(visible(&f, &["hr"], mode).await.is_empty(), "{mode:?}");
+        }
+        let calls = f.calls.load(Ordering::SeqCst);
+
+        let mut after = opts();
+        after.default_acl_groups = vec!["hr".into()];
+        let r = f.run(&after).await;
+        assert_eq!((r.updated, r.acl_updated), (0, 1));
+        assert_eq!(f.calls.load(Ordering::SeqCst), calls);
+
+        for mode in modes {
+            let lost = visible(&f, &["sales"], mode).await;
+            assert!(lost.is_empty(), "{mode:?} still shows {lost:?}");
+            let gained = visible(&f, &["hr"], mode).await;
+            assert!(!gained.is_empty(), "{mode:?} does not show the new group");
+        }
     }
 
     #[tokio::test]

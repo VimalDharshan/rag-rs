@@ -260,9 +260,10 @@ async fn ingest(
         .with_context(|| format!("ingesting {}", path.display()))?;
 
     println!(
-        "added {}, updated {}, unchanged {}, removed {}, unsupported {}, chunks written {}",
+        "added {}, re-indexed {}, acl-only updates {}, unchanged {}, removed {}, unsupported {}, chunks written {}",
         report.added,
         report.updated,
+        report.acl_updated,
         report.unchanged,
         report.removed,
         report.unsupported,
