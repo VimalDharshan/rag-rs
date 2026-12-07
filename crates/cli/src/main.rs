@@ -50,7 +50,7 @@ enum Command {
     Search {
         query: String,
         /// vector, bm25, hybrid or hybrid+rerank.
-        #[arg(long, default_value = "hybrid+rerank")]
+        #[arg(long, default_value = "hybrid")]
         mode: Mode,
         /// Groups the search runs as. Repeatable.
         #[arg(long = "group", default_value = "public")]
@@ -298,8 +298,12 @@ async fn status(settings: &Settings) -> Result<()> {
 
 type CliRetriever = Retriever<QdrantStore, TantivySearcher>;
 
-/// Builds a retriever over the existing indexes. Returns the reranker's id if one is loaded.
-async fn build_retriever(settings: &Settings) -> Result<(CliRetriever, Option<String>)> {
+/// Builds a retriever over the existing indexes. The reranker model is loaded only when `rerank`
+/// is set. Returns the reranker's id if one is loaded.
+async fn build_retriever(
+    settings: &Settings,
+    rerank: bool,
+) -> Result<(CliRetriever, Option<String>)> {
     let embedder = build_embedder(settings).await?;
     let vector = QdrantStore::connect(&settings.qdrant_url, &settings.qdrant_collection)?;
     let tantivy_dir = settings.data_dir.join("tantivy");
@@ -311,17 +315,17 @@ async fn build_retriever(settings: &Settings) -> Result<(CliRetriever, Option<St
     }
     let keyword = TantivySearcher::open(&tantivy_dir)?;
 
-    let reranker: Option<Arc<dyn Reranker>> = if settings.rerank_model.eq_ignore_ascii_case("none")
-    {
-        None
-    } else {
-        let name = settings.rerank_model.clone();
-        let cache = settings.data_dir.join("models");
-        let r = tokio::task::spawn_blocking(move || FastReranker::new(&name, cache))
-            .await?
-            .with_context(|| format!("loading reranker `{}`", settings.rerank_model))?;
-        Some(Arc::new(r))
-    };
+    let reranker: Option<Arc<dyn Reranker>> =
+        if !rerank || settings.rerank_model.eq_ignore_ascii_case("none") {
+            None
+        } else {
+            let name = settings.rerank_model.clone();
+            let cache = settings.data_dir.join("models");
+            let r = tokio::task::spawn_blocking(move || FastReranker::new(&name, cache))
+                .await?
+                .with_context(|| format!("loading reranker `{}`", settings.rerank_model))?;
+            Some(Arc::new(r))
+        };
     #[cfg(feature = "graph")]
     let graph: Option<Arc<dyn rag_retrieval::GraphSearch>> =
         match graph_cmd::connect(settings).await {
@@ -352,7 +356,7 @@ async fn search(
     groups: Vec<String>,
     top_k: usize,
 ) -> Result<()> {
-    let (retriever, _) = build_retriever(settings).await?;
+    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
     let q = rag_core::Query {
         text: query.to_owned(),
         top_k,
@@ -450,7 +454,7 @@ async fn safety_cmd(
     mode: Mode,
 ) -> Result<()> {
     let cases = safety::load(cases_path)?;
-    let (retriever, _) = build_retriever(settings).await?;
+    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
     let agent = build_agent(settings, retriever, mode)?;
     let results = safety::run(&agent, cases, repeats.max(1)).await;
     let date = format_utc(
@@ -512,7 +516,7 @@ async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<
             settings.api_keys_file.display()
         );
     }
-    let (retriever, _) = build_retriever(settings).await?;
+    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
     let agent = build_agent(settings, retriever, mode)?;
     let metrics_token =
         (!settings.metrics_token.is_empty()).then(|| settings.metrics_token.expose().to_owned());
@@ -564,7 +568,8 @@ async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()>
     if questions.is_empty() {
         bail!("{} contains no questions", golden_path.display());
     }
-    let (retriever, reranker_id) = build_retriever(settings).await?;
+    // Eval runs every mode, so it needs the reranker.
+    let (retriever, reranker_id) = build_retriever(settings, true).await?;
     let mut runs = Vec::new();
     for mode in Mode::ALL {
         if mode == Mode::HybridGraph && retriever.graph.is_none() {
