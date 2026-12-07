@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `search` now defaults to `hybrid` instead of `hybrid+rerank` (`serve` and `safety` already
+  did). On the 60 ordinary questions hybrid scored Hit@1 0.895 at 81 ms against 0.842 at
+  1,068 ms. Reranking is still available with `--mode hybrid+rerank`, and the reranker model is
+  now loaded only when that mode (or `eval`) needs it.
 - `chunk_strategy` setting (`structure`, the default, or `window`) and a comparison of the two
   in `eval/chunking_comparison.md`. Structure-aware chunking showed no clear advantage there.
 - Ingest: a change to a document's ACL groups alone no longer re-chunks or re-embeds it. The

@@ -23,8 +23,9 @@ The commands and the HTTP API in full. The README has the short version.
 
 `rag-rs status` shows document and chunk counts in the manifest, tantivy and Qdrant.
 
-`rag-rs search "question" --group engineering --mode hybrid+rerank` searches as a user with the
-given groups. Modes: `vector`, `bm25`, `hybrid` (reciprocal rank fusion of the two) and
+`rag-rs search "question" --group engineering` searches as a user with the given groups. The
+default mode is `hybrid`; pass `--mode hybrid+rerank` to opt in to reranking (the reranker model
+is loaded only then). Modes: `vector`, `bm25`, `hybrid` (reciprocal rank fusion of the two) and
 `hybrid+rerank` (a local cross-encoder reorders the top 20). Permission groups are applied
 inside the Qdrant filter and the tantivy query, never after retrieval. A caller with no groups
 sees nothing.

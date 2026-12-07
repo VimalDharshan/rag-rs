@@ -105,9 +105,14 @@ Measured on one Windows machine (8 logical cores, CPU only), Qdrant in Docker, m
 
 How to read this honestly:
 
+- **`hybrid` is the default** for `search`, `serve` and `safety`. On these questions it scores
+  Hit@1 0.895 and MRR@10 0.922 at a mean 81 ms, against 0.842 and 0.898 at 1,068 ms for
+  `hybrid+rerank`. The quality gap is only about three questions, and on the 20 multi-hop
+  questions below reranking was clearly better, so it stays available with
+  `--mode hybrid+rerank`.
 - **No mode clearly beats vector search on this set.** Hybrid has the highest Hit@1 (51 of 57
   questions against 49), but a lower Hit@10, and the same MRR. Reranking did not help here and
-  costs about 15 times the latency. Differences of one or two questions are noise at this size.
+  costs about 13 times the latency. Differences of one or two questions are noise at this size.
 - **BM25 alone is weakest on paraphrased questions** (MRR 0.631) and equal on questions that
   reuse the document's words (0.983), which is the expected pattern.
 - **The questions were written by an AI assistant**, from the book's chapter list, not by
