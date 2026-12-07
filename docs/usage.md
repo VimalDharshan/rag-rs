@@ -15,8 +15,9 @@ The commands and the HTTP API in full. The README has the short version.
   defaults are a starting point, not tuned values; the eval phase is meant to pick them.
 - Embeds locally with fastembed (default model `BGESmallENV15`, 384 dimensions).
 - Writes vectors and payload to Qdrant and text to a tantivy keyword index.
-- Skips unchanged documents by content hash. A document is re-indexed when its bytes, ACL
-  groups, chunk settings or embedding model change.
+- Skips unchanged documents by content hash. A document is re-indexed when its bytes, chunk
+  settings or embedding model change. If only its ACL groups change, they are updated in place
+  with no chunking or embedding; the summary line counts these as "acl-only updates".
 - `--prune` removes documents whose files disappeared, `--force` re-indexes everything,
   `--reset` wipes both indexes first.
 

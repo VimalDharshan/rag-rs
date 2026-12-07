@@ -3,8 +3,9 @@
 Status: accepted for phase 1; revisit if ingest needs several writers or lineage queries
 
 ## Decision
-`data/manifest.json` maps each source to a fingerprint (file hash, ACL groups, chunk settings,
-embedding model). Ingest skips a document when its fingerprint matches. The manifest is written
+`data/manifest.json` maps each source to a fingerprint (file hash, chunk settings, embedding
+model) and the ACL groups last applied. Ingest skips a document when its fingerprint and groups
+match; if only the groups differ it updates them in place (see ADR 0003). The manifest is written
 last, after both indexes are updated.
 
 ## Why

@@ -23,8 +23,12 @@ cargo run --release -p rag-rs -- search "how do I share state between threads" -
 cargo run --release -p rag-rs -- eval
 ```
 
-Run it a second time and ingest does nothing: unchanged files are skipped by content hash. The
-first run downloads the embedding model (and, for reranked search, the reranker) from Hugging
+Run it a second time and ingest does nothing: unchanged files are skipped by content hash. If only
+a document's ACL groups change, ingest rewrites the groups in place (a Qdrant payload update and a
+tantivy rewrite from the stored text) without chunking or embedding, and says so in its summary
+line.
+
+The first run downloads the embedding model (and, for reranked search, the reranker) from Hugging
 Face into `data/models`. Ingesting the sample corpus took about 4 minutes on the machine listed
 in `eval/report.md` (debug build, CPU only).
 

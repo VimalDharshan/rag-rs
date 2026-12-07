@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Ingest: a change to a document's ACL groups alone no longer re-chunks or re-embeds it. The
+  groups are updated in place (Qdrant payload update, tantivy rewrite from stored text) and the
+  summary reports `acl-only updates` separately from `re-indexed`. The manifest fingerprint no
+  longer includes the groups, so the first ingest after upgrading re-indexes every document once.
+
 ## 0.1.0 (2026-12-06)
 
 - Ingestion: Markdown and text loaders, token-based chunking, local embeddings, Qdrant and
