@@ -1,7 +1,9 @@
 use crate::StoreError;
 use rag_core::{Chunk, DocumentId};
 use std::path::Path;
+use tantivy::collector::DocSetCollector;
 use tantivy::directory::MmapDirectory;
+use tantivy::query::TermQuery;
 use tantivy::schema::{
     Field, INDEXED, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing, TextOptions,
 };
@@ -49,6 +51,14 @@ pub trait KeywordWriter {
     /// readers until `commit`.
     fn replace_document(&mut self, doc_id: DocumentId, chunks: &[Chunk]) -> Result<(), StoreError>;
     fn remove_document(&mut self, doc_id: DocumentId);
+    /// Queues a rewrite of the document's committed chunks with new ACL groups, reusing the
+    /// stored text. Returns how many chunks were rewritten (zero if the document is not in the
+    /// committed index).
+    fn update_acl(
+        &mut self,
+        doc_id: DocumentId,
+        acl_groups: &[String],
+    ) -> Result<usize, StoreError>;
     fn commit(&mut self) -> Result<(), StoreError>;
     /// Number of committed (searchable) chunks.
     fn committed_chunks(&self) -> Result<u64, StoreError>;
@@ -157,6 +167,49 @@ impl KeywordWriter for TantivyWriter {
         ));
     }
 
+    fn update_acl(
+        &mut self,
+        doc_id: DocumentId,
+        acl_groups: &[String],
+    ) -> Result<usize, StoreError> {
+        let f = self.fields;
+        let reader = self
+            .index
+            .reader_builder()
+            .reload_policy(ReloadPolicy::Manual)
+            .try_into()
+            .map_err(err)?;
+        let searcher = reader.searcher();
+        let query = TermQuery::new(
+            Term::from_field_text(f.doc_id, &doc_id.to_string()),
+            IndexRecordOption::Basic,
+        );
+        let addresses = searcher.search(&query, &DocSetCollector).map_err(err)?;
+        let mut rewritten = Vec::with_capacity(addresses.len());
+        for address in addresses {
+            let old: TantivyDocument = searcher.doc(address).map_err(err)?;
+            let mut doc = TantivyDocument::default();
+            for (field, value) in old.field_values() {
+                if field != f.acl_groups {
+                    doc.add_field_value(field, value);
+                }
+            }
+            for group in acl_groups {
+                doc.add_text(f.acl_groups, group);
+            }
+            rewritten.push(doc);
+        }
+        if rewritten.is_empty() {
+            return Ok(0);
+        }
+        self.remove_document(doc_id);
+        let n = rewritten.len();
+        for doc in rewritten {
+            self.writer.add_document(doc).map_err(err)?;
+        }
+        Ok(n)
+    }
+
     fn commit(&mut self) -> Result<(), StoreError> {
         self.writer.commit().map_err(err)?;
         Ok(())
@@ -216,6 +269,41 @@ mod tests {
         w.remove_document(b);
         w.commit().unwrap();
         assert_eq!(w.committed_chunks().unwrap(), 1);
+    }
+
+    #[test]
+    fn update_acl_rewrites_groups_and_keeps_text_and_other_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut w = TantivyWriter::open(dir.path()).unwrap();
+        let a = DocumentId::from_source("a.md");
+        let b = DocumentId::from_source("b.md");
+        w.replace_document(a, &[chunk(a, 0, "one"), chunk(a, 1, "two")])
+            .unwrap();
+        w.replace_document(b, &[chunk(b, 0, "three")]).unwrap();
+        w.commit().unwrap();
+
+        // Unknown document: nothing to rewrite.
+        let c = DocumentId::from_source("c.md");
+        assert_eq!(w.update_acl(c, &["x".into()]).unwrap(), 0);
+
+        assert_eq!(w.update_acl(a, &["hr".into()]).unwrap(), 2);
+        w.commit().unwrap();
+        assert_eq!(w.committed_chunks().unwrap(), 3, "no duplicates, none lost");
+
+        let s = crate::TantivySearcher::open(dir.path()).unwrap();
+        use crate::KeywordSearch;
+        let hr = s.search("one two", &["hr".into()], 10).unwrap();
+        assert_eq!(hr.len(), 2);
+        assert!(hr.iter().all(|h| h.title.as_deref() == Some("A")));
+        assert!(hr.iter().all(|h| h.section.as_deref() == Some("Intro")));
+        assert!(
+            s.search("one two", &["public".into()], 10)
+                .unwrap()
+                .is_empty(),
+            "the old groups no longer match"
+        );
+        // The other document keeps its groups.
+        assert_eq!(s.search("three", &["public".into()], 10).unwrap().len(), 1);
     }
 
     #[test]

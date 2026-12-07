@@ -4,8 +4,8 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::vectors_config::Config as VectorsConfigKind;
 use qdrant_client::qdrant::{
     Condition, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeleteCollectionBuilder,
-    DeletePointsBuilder, Distance, FieldType, Filter, PointStruct, UpsertPointsBuilder,
-    VectorParamsBuilder,
+    DeletePointsBuilder, Distance, FieldType, Filter, PointStruct, SetPayloadPointsBuilder,
+    UpsertPointsBuilder, VectorParamsBuilder,
 };
 use rag_core::{Chunk, DocumentId};
 use serde_json::json;
@@ -31,6 +31,13 @@ pub trait VectorWriter: Send + Sync {
     fn remove_document(
         &self,
         doc_id: DocumentId,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send;
+    /// Replaces the ACL groups on every existing point of the document. Vectors and the rest of
+    /// the payload are untouched.
+    fn update_acl(
+        &self,
+        doc_id: DocumentId,
+        acl_groups: &[String],
     ) -> impl Future<Output = Result<(), StoreError>> + Send;
     /// Number of points stored (all documents).
     fn point_count(&self) -> impl Future<Output = Result<u64, StoreError>> + Send;
@@ -180,6 +187,24 @@ impl VectorWriter for QdrantStore {
             .delete_points(
                 DeletePointsBuilder::new(&self.collection)
                     .points(Self::doc_filter(doc_id))
+                    .wait(true),
+            )
+            .await
+            .map_err(err)?;
+        Ok(())
+    }
+
+    async fn update_acl(
+        &self,
+        doc_id: DocumentId,
+        acl_groups: &[String],
+    ) -> Result<(), StoreError> {
+        let payload = Payload::try_from(json!({ "acl_groups": acl_groups }))
+            .map_err(|e| StoreError::Payload(e.to_string()))?;
+        self.client
+            .set_payload(
+                SetPayloadPointsBuilder::new(&self.collection, payload)
+                    .points_selector(Self::doc_filter(doc_id))
                     .wait(true),
             )
             .await
