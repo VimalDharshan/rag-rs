@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `chunk_strategy` setting (`structure`, the default, or `window`) and a comparison of the two
+  in `eval/chunking_comparison.md`. Structure-aware chunking showed no clear advantage there.
 - Ingest: a change to a document's ACL groups alone no longer re-chunks or re-embeds it. The
   groups are updated in place (Qdrant payload update, tantivy rewrite from stored text) and the
   summary reports `acl-only updates` separately from `re-indexed`. The manifest fingerprint no

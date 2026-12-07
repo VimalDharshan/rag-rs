@@ -98,8 +98,8 @@ Measured on the 20 hand-written multi-hop questions in `eval/multihop_questions.
 
 **The graph did not help.** On multi-hop questions it is within a question or two of hybrid
 (worse at top 5, one question better at top 10) and below the reranker. On the 60 ordinary
-questions it is worse than hybrid (MRR 0.850 against 0.922), and it adds latency (mean 171 ms
-against 66 ms). With 20 questions, one question is 5 points, so only the gap to the reranker
+questions it is worse than hybrid (MRR 0.859 against 0.922), and it adds latency (mean 321 ms
+against 81 ms). With 20 questions, one question is 5 points, so only the gap to the reranker
 and the ordinary-question drop are large enough to mean much. Permission leaks stayed at 0.
 
 Possible reasons, not tested: the Rust Book already links related ideas inside single chapters,

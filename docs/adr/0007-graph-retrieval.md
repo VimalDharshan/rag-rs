@@ -26,7 +26,7 @@ query. A live test covers a restricted chunk that sits on a path between two pub
 ## Result
 On 20 AI-written multi-hop questions, hybrid+graph found all required documents in the top 5 for
 0.55 of questions, against 0.60 for hybrid and 0.80 for hybrid+rerank. On the 60 ordinary
-questions it lowered MRR@10 from 0.922 to 0.850. The graph did not earn its cost here. See the
+questions it lowered MRR@10 from 0.922 to 0.859. The graph did not earn its cost here. See the
 README for caveats; the sets are small and the extraction is noisy.
 
 ## Limits

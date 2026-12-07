@@ -89,15 +89,16 @@ used for permission tests, and three adversarial documents that no question can 
 
 | Mode | Hit@1 | Hit@3 | Hit@5 | Hit@10 | MRR@10 | Leaks | Mean ms |
 |---|---|---|---|---|---|---|---|
-| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 62 |
-| bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 4 |
-| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 66 |
-| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1093 |
-| hybrid+graph | 0.772 | 0.930 | 0.965 | 0.965 | 0.850 | 0 | 171 |
+| vector | 0.860 | 0.982 | 1.000 | 1.000 | 0.922 | 0 | 73 |
+| bm25 | 0.772 | 0.860 | 0.860 | 0.895 | 0.818 | 0 | 8 |
+| hybrid | 0.895 | 0.947 | 0.965 | 0.965 | 0.922 | 0 | 81 |
+| hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1068 |
+| hybrid+graph | 0.789 | 0.930 | 0.965 | 0.965 | 0.859 | 0 | 321 |
 
-`hybrid+graph` needs the optional graph (below). Mean latencies were re-measured on 2026-12-06,
-so they differ a little from the first run; the quality columns for the other modes did not
-change after the corpus grew from 117 to 120 documents.
+`hybrid+graph` needs the optional graph (below). Numbers are from 2026-12-07. The quality columns for the
+four non-graph modes match the 0.1.0 report; `hybrid+graph` MRR@10 moved from 0.850 to 0.859
+(repeatable on rerun, cause not identified). Latencies vary between runs. A comparison of two
+chunking strategies is in `eval/chunking_comparison.md`.
 
 Measured on one Windows machine (8 logical cores, CPU only), Qdrant in Docker, model
 `BGESmallENV15`, reranker `JINARerankerV1TurboEn`, chunks of 256 tokens with 32 overlap.
@@ -141,7 +142,7 @@ the full responses are in [docs/demo.md](docs/demo.md).
 An optional Neo4j graph (`--features graph`) was built and evaluated on 20 multi-hop questions
 and the 60 ordinary ones. **It did not help**: on the multi-hop set it found every required
 document in the top 5 for 0.55 of questions against 0.60 for plain hybrid and 0.80 for the
-reranker, and it lowered MRR on ordinary questions from 0.922 to 0.850. Details, caveats and the
+reranker, and it lowered MRR on ordinary questions from 0.922 to 0.859. Details, caveats and the
 extraction cost are in [docs/usage.md](docs/usage.md#knowledge-graph-optional) and
 [ADR 0007](docs/adr/0007-graph-retrieval.md).
 
@@ -168,6 +169,7 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_DATA_DIR` | `./data` |
 | `RAGRS_EMBED_MODEL` | `BGESmallENV15` |
 | `RAGRS_RERANK_MODEL` | `JINARerankerV1TurboEn` (`none` disables reranking) |
+| `RAGRS_CHUNK_STRATEGY` | `structure` (or `window`: fixed token windows, for comparison) |
 | `RAGRS_CHUNK_UNIT` | `tokens` (or `chars`; `hash` embedder needs `chars`) |
 | `RAGRS_CHUNK_SIZE` / `RAGRS_CHUNK_OVERLAP` | `256` / `32` (in the chosen unit) |
 | `RAGRS_BIND_ADDR` | `127.0.0.1:8080` |
