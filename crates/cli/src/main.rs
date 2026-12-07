@@ -196,6 +196,7 @@ pub(crate) async fn build_embedder(settings: &Settings) -> Result<Arc<dyn Embedd
 
 pub(crate) fn build_chunker(settings: &Settings, embedder: &Arc<dyn Embedder>) -> Result<Chunker> {
     Chunker::from_settings(
+        settings.chunk_strategy,
         settings.chunk_unit,
         settings.chunk_size,
         settings.chunk_overlap,
@@ -597,7 +598,15 @@ async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()>
         logical_cores: std::thread::available_parallelism().map_or(0, usize::from),
         embed_model: retriever.embedder.model_id().to_owned(),
         rerank_model: reranker_id,
-        chunking: format!("{unit}:{}:{}", settings.chunk_size, settings.chunk_overlap),
+        chunking: format!(
+            "{}{unit}:{}:{}",
+            match settings.chunk_strategy {
+                rag_core::ChunkStrategy::Structure => "",
+                rag_core::ChunkStrategy::Window => "window-",
+            },
+            settings.chunk_size,
+            settings.chunk_overlap
+        ),
         candidates: cfg.candidates,
         rerank_top: cfg.rerank_top,
         rrf_k: cfg.rrf_k,

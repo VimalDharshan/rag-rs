@@ -21,6 +21,17 @@ pub enum ChunkUnit {
     Chars,
 }
 
+/// How documents are cut into chunks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChunkStrategy {
+    /// Split along Markdown headings, paragraphs and code blocks, and record the heading path.
+    Structure,
+    /// Fixed-size sliding windows over the whole text, ignoring structure; no heading path.
+    /// Exists to compare against `structure`.
+    Window,
+}
+
 /// A string that never appears in `Debug` output or logs.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -72,6 +83,8 @@ pub struct Settings {
     pub embed_model: String,
     /// fastembed reranker model name, or `none` to disable reranking.
     pub rerank_model: String,
+    /// `structure` (default) or `window`.
+    pub chunk_strategy: ChunkStrategy,
     /// Unit for `chunk_size` and `chunk_overlap`.
     pub chunk_unit: ChunkUnit,
     /// Maximum chunk size, in `chunk_unit`s.
@@ -140,6 +153,7 @@ impl Default for Settings {
             embed_model: "BGESmallENV15".into(),
             rerank_model: "JINARerankerV1TurboEn".into(),
             // Starting point, not a tuned value: measure with the eval harness.
+            chunk_strategy: ChunkStrategy::Structure,
             chunk_unit: ChunkUnit::Tokens,
             chunk_size: 256,
             chunk_overlap: 32,

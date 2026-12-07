@@ -1,7 +1,7 @@
 use crate::IngestError;
 use crate::loader::{LoadedDocument, SourceKind};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
-use rag_core::{Chunk, ChunkId, ChunkMeta, ChunkUnit, DocumentId};
+use rag_core::{Chunk, ChunkId, ChunkMeta, ChunkStrategy, ChunkUnit, DocumentId};
 use rag_embed::Tokenizer;
 use text_splitter::{Characters, ChunkConfig, MarkdownSplitter, TextSplitter};
 
@@ -22,6 +22,13 @@ enum Splitters {
     Tokens {
         markdown: Box<MarkdownSplitter<Tokenizer>>,
         text: Box<TextSplitter<Tokenizer>>,
+    },
+    /// Fixed windows of `size` units advancing by `size - overlap`. Units are tokens when there
+    /// is a tokenizer, characters otherwise.
+    Window {
+        tokenizer: Option<Box<Tokenizer>>,
+        size: usize,
+        overlap: usize,
     },
 }
 
@@ -71,24 +78,61 @@ impl Chunker {
         })
     }
 
-    /// Builds a chunker for `unit`. `tokenizer` and `max_tokens` come from the embedder and are
+    /// Fixed windows over the whole text, blind to headings, paragraphs and words. Counts tokens
+    /// of `tokenizer` if given, else characters.
+    pub fn window(
+        size: usize,
+        overlap: usize,
+        tokenizer: Option<Tokenizer>,
+    ) -> Result<Self, IngestError> {
+        if size == 0 || overlap >= size {
+            return Err(IngestError::ChunkConfig(format!(
+                "overlap {overlap} must be smaller than chunk size {size}"
+            )));
+        }
+        let unit = if tokenizer.is_some() {
+            "tokens"
+        } else {
+            "chars"
+        };
+        Ok(Self {
+            splitters: Splitters::Window {
+                tokenizer: tokenizer.map(Box::new),
+                size,
+                overlap,
+            },
+            description: format!("window-{unit}:{size}:{overlap}"),
+        })
+    }
+
+    /// Builds a chunker for `strategy` and `unit`. `tokenizer` and `max_tokens` come from the embedder and are
     /// required for [`ChunkUnit::Tokens`].
     pub fn from_settings(
+        strategy: ChunkStrategy,
         unit: ChunkUnit,
         size: usize,
         overlap: usize,
         tokenizer: Option<Tokenizer>,
         max_tokens: Option<usize>,
     ) -> Result<Self, IngestError> {
-        match unit {
-            ChunkUnit::Chars => Self::by_chars(size, overlap),
-            ChunkUnit::Tokens => {
-                let tokenizer = tokenizer.ok_or_else(|| {
-                    IngestError::ChunkConfig(
-                        "this embedder has no tokenizer; set chunk_unit = \"chars\"".into(),
-                    )
-                })?;
-                Self::by_tokens(size, overlap, tokenizer, max_tokens)
+        let tokenizer = match unit {
+            ChunkUnit::Chars => None,
+            ChunkUnit::Tokens => Some(tokenizer.ok_or_else(|| {
+                IngestError::ChunkConfig(
+                    "this embedder has no tokenizer; set chunk_unit = \"chars\"".into(),
+                )
+            })?),
+        };
+        match (strategy, tokenizer) {
+            (ChunkStrategy::Structure, None) => Self::by_chars(size, overlap),
+            (ChunkStrategy::Structure, Some(t)) => Self::by_tokens(size, overlap, t, max_tokens),
+            (ChunkStrategy::Window, t) => {
+                if t.is_some() && max_tokens.is_some_and(|max| size + 2 > max) {
+                    return Err(IngestError::ChunkConfig(format!(
+                        "chunk size {size} tokens does not fit the model limit"
+                    )));
+                }
+                Self::window(size, overlap, t)
             }
         }
     }
@@ -110,7 +154,8 @@ impl Chunker {
         content_hash: &str,
     ) -> Vec<Chunk> {
         let markdown = doc.kind == SourceKind::Markdown;
-        let headings = if markdown {
+        let structured = !matches!(self.splitters, Splitters::Window { .. });
+        let headings = if markdown && structured {
             headings(&doc.body)
         } else {
             Vec::new()
@@ -121,6 +166,14 @@ impl Chunker {
             (Splitters::Chars { text: s, .. }, false) => s.chunk_indices(body).collect(),
             (Splitters::Tokens { markdown: s, .. }, true) => s.chunk_indices(body).collect(),
             (Splitters::Tokens { text: s, .. }, false) => s.chunk_indices(body).collect(),
+            (
+                Splitters::Window {
+                    tokenizer,
+                    size,
+                    overlap,
+                },
+                _,
+            ) => windows(body, tokenizer.as_deref(), *size, *overlap),
         };
 
         let mut chunks = Vec::with_capacity(pieces.len());
@@ -170,6 +223,50 @@ fn config(size: usize, overlap: usize) -> Result<ChunkConfig<Characters>, Ingest
     ChunkConfig::new(size)
         .with_overlap(overlap)
         .map_err(|e| IngestError::ChunkConfig(e.to_string()))
+}
+
+/// Cuts `body` into windows of `size` units, each starting `size - overlap` units after the
+/// previous one. A unit is a token's byte span (or a character without a tokenizer), so a window
+/// may start or end in the middle of a sentence or a word.
+fn windows<'a>(
+    body: &'a str,
+    tokenizer: Option<&Tokenizer>,
+    size: usize,
+    overlap: usize,
+) -> Vec<(usize, &'a str)> {
+    let spans: Vec<(usize, usize)> = match tokenizer {
+        // Encoding a `&str` cannot fail for the word-piece models used here; if it ever does,
+        // the document yields no chunks and the warning says why.
+        Some(t) => match t.encode(body, false) {
+            Ok(encoding) => encoding
+                .get_offsets()
+                .iter()
+                .copied()
+                .filter(|(start, end)| end > start)
+                .collect(),
+            Err(error) => {
+                tracing::warn!(%error, "tokenizing failed; document not chunked");
+                Vec::new()
+            }
+        },
+        None => body
+            .char_indices()
+            .map(|(i, c)| (i, i + c.len_utf8()))
+            .collect(),
+    };
+    let mut out = Vec::new();
+    let mut first = 0;
+    while first < spans.len() {
+        let last = (first + size).min(spans.len()) - 1;
+        if let Some(text) = body.get(spans[first].0..spans[last].1) {
+            out.push((spans[first].0, text));
+        }
+        if last + 1 == spans.len() {
+            break;
+        }
+        first += size - overlap;
+    }
+    out
 }
 
 /// Heading start offsets with their full path ("Install > Windows").
@@ -327,8 +424,45 @@ mod tests {
     fn token_size_must_fit_model_limit_and_tokenizer_is_required() {
         assert!(Chunker::by_tokens(511, 0, word_tokenizer(), Some(512)).is_err());
         assert!(Chunker::by_tokens(510, 0, word_tokenizer(), Some(512)).is_ok());
-        let r = Chunker::from_settings(ChunkUnit::Tokens, 100, 10, None, None);
+        let s = ChunkStrategy::Structure;
+        let r = Chunker::from_settings(s, ChunkUnit::Tokens, 100, 10, None, None);
         assert!(matches!(r, Err(IngestError::ChunkConfig(_))));
-        assert!(Chunker::from_settings(ChunkUnit::Chars, 100, 10, None, None).is_ok());
+        assert!(Chunker::from_settings(s, ChunkUnit::Chars, 100, 10, None, None).is_ok());
+    }
+
+    #[test]
+    fn window_chunks_are_exact_overlapping_windows_without_sections() {
+        let words: Vec<String> = (0..100).map(|i| format!("w{i}")).collect();
+        let text = format!(
+            "# Title\n\n{}\n\n## Part\n\n{}\n",
+            words[..50].join(" "),
+            words[50..].join(" ")
+        );
+        let d = doc(SourceKind::Markdown, &text);
+        let chunker = Chunker::window(30, 5, Some(word_tokenizer())).unwrap();
+        assert_eq!(chunker.description(), "window-tokens:30:5");
+        let chunks = run(&chunker, &d);
+
+        let all: Vec<&str> = d.body.split_whitespace().collect();
+        for (i, c) in chunks.iter().enumerate() {
+            let got: Vec<&str> = c.text.split_whitespace().collect();
+            let from = i * 25;
+            let to = (from + 30).min(all.len());
+            assert_eq!(got, all[from..to], "window {i}");
+            assert_eq!(c.meta.section, None, "windows carry no heading path");
+        }
+        assert_eq!(chunks.len(), (all.len() - 30).div_ceil(25) + 1);
+        // The heading is just text inside a window; it does not force a boundary.
+        assert!(chunks.iter().any(|c| c.text.contains("w49\n\n## Part")));
+    }
+
+    #[test]
+    fn window_chunks_by_chars_handle_multibyte_text_and_bad_settings() {
+        let d = doc(SourceKind::PlainText, &"é".repeat(25));
+        let chunks = run(&Chunker::window(10, 2, None).unwrap(), &d);
+        let lengths: Vec<usize> = chunks.iter().map(|c| c.text.chars().count()).collect();
+        assert_eq!(lengths, vec![10, 10, 9]);
+        assert!(Chunker::window(10, 10, None).is_err());
+        assert!(Chunker::window(0, 0, None).is_err());
     }
 }

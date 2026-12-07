@@ -6,7 +6,7 @@ pub mod ids;
 pub mod model;
 pub mod telemetry;
 
-pub use config::{ChunkUnit, LogFormat, Secret, Settings};
+pub use config::{ChunkStrategy, ChunkUnit, LogFormat, Secret, Settings};
 pub use error::CoreError;
 pub use ids::{ChunkId, DocumentId};
 pub use model::{Chunk, ChunkMeta, Citation, Document, Hit, Principal, Query};
