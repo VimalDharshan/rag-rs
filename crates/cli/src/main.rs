@@ -51,7 +51,7 @@ enum Command {
     /// Search the index as a user with the given groups and print the hits.
     Search {
         query: String,
-        /// vector, bm25, hybrid or hybrid+rerank.
+        /// vector, bm25, hybrid, hybrid+rerank or hybrid+auto.
         #[arg(long, default_value = "hybrid")]
         mode: Mode,
         /// Groups the search runs as. Repeatable.
@@ -432,7 +432,7 @@ async fn search(
     groups: Vec<String>,
     top_k: usize,
 ) -> Result<()> {
-    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
+    let (retriever, _) = build_retriever(settings, mode.needs_reranker()).await?;
     let q = rag_core::Query {
         text: query.to_owned(),
         top_k,
@@ -579,7 +579,7 @@ async fn safety_cmd(
     mode: Mode,
 ) -> Result<()> {
     let cases = safety::load(cases_path)?;
-    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
+    let (retriever, _) = build_retriever(settings, mode.needs_reranker()).await?;
     let agent = build_agent(settings, retriever, mode)?;
     let results = safety::run(&agent, cases, repeats.max(1)).await;
     let date = format_utc(
@@ -648,7 +648,7 @@ async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<
             settings.api_keys_file.display()
         );
     }
-    let (retriever, _) = build_retriever(settings, mode == Mode::HybridRerank).await?;
+    let (retriever, _) = build_retriever(settings, mode.needs_reranker()).await?;
     let agent = build_agent(settings, retriever, mode)?;
     let metrics_token =
         (!settings.metrics_token.is_empty()).then(|| settings.metrics_token.expose().to_owned());
@@ -714,8 +714,8 @@ async fn eval(
             eprintln!("skipping hybrid+graph: no graph available (build with --features graph)");
             continue;
         }
-        if mode == Mode::HybridRerank && reranker_id.is_none() {
-            eprintln!("skipping hybrid+rerank: no reranker configured");
+        if mode.needs_reranker() && reranker_id.is_none() {
+            eprintln!("skipping {}: no reranker configured", mode.name());
             continue;
         }
         eprintln!("running {} over {} questions", mode.name(), questions.len());

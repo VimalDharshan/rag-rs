@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `hybrid+auto` search mode: reranks only when vector and BM25 search disagree on the top
+  document. Opt-in; see `eval/reranker_routing.md`.
 - Fixed: with Gemini 3 models, an answer that needed a second search failed with HTTP 400.
 - New `answers` command: citation correctness and support, with an optional model judge.
 - PDF extraction: text outside the page is dropped, sideways text forms lines, repeated headers

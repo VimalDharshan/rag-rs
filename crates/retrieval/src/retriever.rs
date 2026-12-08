@@ -18,18 +18,27 @@ pub enum Mode {
     Hybrid,
     /// Hybrid, then a cross-encoder reorders the best candidates.
     HybridRerank,
+    /// Hybrid, reranked only when vector and BM25 search disagree on the top document, which is
+    /// taken as a sign that the fused order is uncertain.
+    HybridAuto,
     /// Vector, BM25 and knowledge-graph lists merged with reciprocal rank fusion.
     HybridGraph,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 5] = [
+    pub const ALL: [Mode; 6] = [
         Mode::Vector,
         Mode::Bm25,
         Mode::Hybrid,
         Mode::HybridRerank,
+        Mode::HybridAuto,
         Mode::HybridGraph,
     ];
+
+    /// Whether this mode may call the reranker.
+    pub fn needs_reranker(self) -> bool {
+        matches!(self, Mode::HybridRerank | Mode::HybridAuto)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -37,6 +46,7 @@ impl Mode {
             Mode::Bm25 => "bm25",
             Mode::Hybrid => "hybrid",
             Mode::HybridRerank => "hybrid+rerank",
+            Mode::HybridAuto => "hybrid+auto",
             Mode::HybridGraph => "hybrid+graph",
         }
     }
@@ -50,7 +60,7 @@ impl std::str::FromStr for Mode {
             .into_iter()
             .find(|m| m.name() == s)
             .ok_or_else(|| {
-                format!("unknown mode `{s}`; expected vector, bm25, hybrid, hybrid+rerank or hybrid+graph")
+                format!("unknown mode `{s}`; expected vector, bm25, hybrid, hybrid+rerank, hybrid+auto or hybrid+graph")
             })
     }
 }
@@ -83,7 +93,7 @@ pub enum RetrievalError {
     Embed(#[from] EmbedError),
     #[error("mode hybrid+graph needs a graph, but none is configured")]
     NoGraph,
-    #[error("mode hybrid+rerank needs a reranker, but none is configured")]
+    #[error("this mode needs a reranker, but none is configured")]
     NoReranker,
     #[error("blocking task failed: {0}")]
     Join(String),
@@ -107,10 +117,12 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         let groups = &query.principal.groups;
         let n = self.config.candidates.max(query.top_k);
 
-        let dense = if matches!(
-            mode,
-            Mode::Vector | Mode::Hybrid | Mode::HybridRerank | Mode::HybridGraph
-        ) {
+        // Checked up front so the automatic mode does not fail on some queries only.
+        if mode.needs_reranker() && self.reranker.is_none() {
+            return Err(RetrievalError::NoReranker);
+        }
+
+        let dense = if mode != Mode::Bm25 {
             let embedder = Arc::clone(&self.embedder);
             let text = query.text.clone();
             let vector = timed("embed", async {
@@ -123,10 +135,7 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         } else {
             Vec::new()
         };
-        let sparse = if matches!(
-            mode,
-            Mode::Bm25 | Mode::Hybrid | Mode::HybridRerank | Mode::HybridGraph
-        ) {
+        let sparse = if mode != Mode::Vector {
             let keyword = Arc::clone(&self.keyword);
             let (text, groups) = (query.text.clone(), groups.clone());
             timed("keyword_search", async {
@@ -150,11 +159,17 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
             "first stage done"
         );
 
+        let rerank = match mode {
+            Mode::HybridRerank => true,
+            Mode::HybridAuto => dense.first().map(|h| h.doc_id) != sparse.first().map(|h| h.doc_id),
+            _ => false,
+        };
+
         let mut hits = match mode {
             Mode::Vector => dense,
             Mode::Bm25 => sparse,
             Mode::HybridGraph => reciprocal_rank_fusion(&[dense, sparse, graph], self.config.rrf_k),
-            Mode::Hybrid | Mode::HybridRerank => {
+            Mode::Hybrid | Mode::HybridRerank | Mode::HybridAuto => {
                 timed("fuse", async {
                     reciprocal_rank_fusion(&[dense, sparse], self.config.rrf_k)
                 })
@@ -162,7 +177,7 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
             }
         };
 
-        if mode == Mode::HybridRerank {
+        if rerank {
             hits = timed("rerank", self.rerank(&query.text, hits)).await?;
         }
         hits.truncate(query.top_k);
@@ -321,6 +336,20 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(out.len(), 1);
+        assert_eq!(out[0].source, "b");
+    }
+
+    #[tokio::test]
+    async fn auto_reranks_only_when_the_two_searches_disagree_on_the_top_document() {
+        let plain = || hit("a", "plain");
+        let winner = || hit("b", "the winner");
+        // Same top document: the fused order stands.
+        let (r, _) = retriever(vec![plain(), winner()], vec![plain()], true);
+        let out = r.search(&query(1, &["g"]), Mode::HybridAuto).await.unwrap();
+        assert_eq!(out[0].source, "a");
+        // Different top documents: the reranker decides.
+        let (r, _) = retriever(vec![plain()], vec![winner()], true);
+        let out = r.search(&query(1, &["g"]), Mode::HybridAuto).await.unwrap();
         assert_eq!(out[0].source, "b");
     }
 
