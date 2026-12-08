@@ -72,6 +72,59 @@ impl Report {
         failures
     }
 
+    /// Which questions moved between two modes. Two modes can have the same score while
+    /// different questions succeed.
+    fn write_churn(&self, s: &mut String) {
+        let pairs: Vec<(&str, &str)> = [
+            ("vector", "hybrid"),
+            ("hybrid", "hybrid+rerank"),
+            ("hybrid", "hybrid+auto"),
+            ("hybrid", "hybrid+graph"),
+        ]
+        .into_iter()
+        .filter(|(a, b)| self.outcomes.contains_key(*a) && self.outcomes.contains_key(*b))
+        .collect();
+        if pairs.is_empty() {
+            return;
+        }
+        let _ = writeln!(s, "\n## Churn between modes\n");
+        let _ = writeln!(
+            s,
+            "Answerable questions whose first expected document changed rank (up means closer \
+             to rank 1; `-` means not retrieved). Retrieval has no sampling step, so each mode \
+             is run once.\n"
+        );
+        let _ = writeln!(s, "| From | To | Moved up | Moved down |");
+        let _ = writeln!(s, "|---|---|---|---|");
+        let rank = |r: Option<usize>| r.map_or("-".to_owned(), |r| r.to_string());
+        for (from, to) in pairs {
+            let (mut up, mut down) = (Vec::new(), Vec::new());
+            for a in self.outcomes[from].iter().filter(|o| o.answerable) {
+                let Some(b) = self.outcomes[to].iter().find(|o| o.id == a.id) else {
+                    continue;
+                };
+                let (was, is) = (a.first_relevant_rank, b.first_relevant_rank);
+                if was == is {
+                    continue;
+                }
+                let entry = format!("{} ({} to {})", a.id, rank(was), rank(is));
+                if is.unwrap_or(usize::MAX) < was.unwrap_or(usize::MAX) {
+                    up.push(entry);
+                } else {
+                    down.push(entry);
+                }
+            }
+            let cell = |v: Vec<String>| {
+                if v.is_empty() {
+                    "none".to_owned()
+                } else {
+                    format!("{}: {}", v.len(), v.join(", "))
+                }
+            };
+            let _ = writeln!(s, "| {from} | {to} | {} | {} |", cell(up), cell(down));
+        }
+    }
+
     pub fn to_markdown(&self) -> String {
         let e = &self.environment;
         let mut s = String::new();
@@ -139,6 +192,8 @@ impl Report {
                 }
             }
         }
+
+        self.write_churn(&mut s);
 
         let categories: Vec<String> = self
             .outcomes
@@ -273,6 +328,29 @@ mod tests {
         assert!(md.contains("| paraphrase | 1 | 0.000 | 1.000 |"), "{md}");
         assert!(md.contains("Corpus: 2 documents, 5 chunks"));
         assert!(md.contains("Reranker: none"));
+    }
+
+    #[test]
+    fn churn_lists_both_directions_when_the_scores_are_equal() {
+        let named = |id: &str, rank| QuestionOutcome {
+            id: id.into(),
+            ..outcome("lexical", rank)
+        };
+        let runs = vec![
+            (
+                "hybrid".to_string(),
+                vec![named("a", Some(1)), named("b", None)],
+            ),
+            (
+                "hybrid+rerank".to_string(),
+                vec![named("a", None), named("b", Some(1))],
+            ),
+        ];
+        let md = Report::new(env(), runs).to_markdown();
+        assert!(
+            md.contains("| hybrid | hybrid+rerank | 1: b (- to 1) | 1: a (1 to -) |"),
+            "{md}"
+        );
     }
 
     #[test]

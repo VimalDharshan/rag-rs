@@ -169,10 +169,19 @@ extraction cost are in [docs/usage.md](docs/usage.md#knowledge-graph-optional) a
 
 ### Answer quality
 
-`rag-rs answers --judge` runs a live model over golden questions and checks its citations. On 20
-questions with `gemini-3.5-flash-lite`: every answer cited something, 18 cited the expected
-document, and 74% of sentences carried a citation. Details and limits (one run, one small model,
-and a judge that is the same model) are in [eval/answer_report.md](eval/answer_report.md).
+`rag-rs answers --judge` runs a live model over golden questions, 3 times each by default, and
+checks its citations. On 20 questions with `gemini-3.5-flash-lite` (60 answers, no errors):
+
+- 18 of 20 answers cited the expected document in every run (mean, min and max all 90%). The same
+  18 questions passed all three times and the same 2 failed, so none was flaky on this measure.
+- Under that steady total the answers still moved: the number of citations changed between runs
+  for 11 questions, and the share of sentences carrying a citation for 12. That share was 72.2%
+  on average (65.2% to 76.3%).
+
+Three runs in one sitting on one small model cannot show that a question never flips. Details and
+limits are in [eval/answer_report.md](eval/answer_report.md). The retrieval report also lists
+[which questions move between modes](eval/report.md#churn-between-modes): from `hybrid` to
+`hybrid+rerank`, 3 move up and 6 move down.
 
 ## Design decisions
 
@@ -263,7 +272,7 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
 ## Limitations
 
 - **Small evidence.** The retrieval sets are 60 and 20 AI-written questions over one English
-  corpus; answer quality and safety were checked on a few dozen live runs of one model.
+  corpus; answer quality and safety were checked on under a hundred live answers from one model.
 - **Partly tested.** The hosted backend ran live on one model (Gemini); Ollama was only tested
   against a mock. The graph did not help.
 - **Not production security.** API keys only (no SSO, no failed-login throttling), no built-in TLS; prompt injection is

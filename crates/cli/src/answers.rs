@@ -59,6 +59,8 @@ pub struct Outcome {
     pub cited_sentences: usize,
     pub supported_sentences: usize,
     pub judgement: Option<Judgement>,
+    /// A judge call (verdict or control) failed.
+    pub judge_error: bool,
     /// The judge's verdict on the same answer shown another question's passages.
     pub control: Option<Judgement>,
 }
@@ -189,15 +191,32 @@ pub fn sample(questions: Vec<GoldenQuestion>, limit: usize) -> Vec<GoldenQuestio
         .collect()
 }
 
+/// Runs every question `runs` times, one full pass after another. Returns one list per pass,
+/// each in the order of `questions`.
 pub async fn run(
     agent: &Agent,
     seen: &Seen,
     questions: &[GoldenQuestion],
     judge_with: Option<&dyn Provider>,
-) -> Result<Vec<Outcome>> {
-    if questions.is_empty() {
-        bail!("no answerable questions");
+    runs: usize,
+) -> Result<Vec<Vec<Outcome>>> {
+    if questions.is_empty() || runs == 0 {
+        bail!("no answerable questions, or no runs asked for");
     }
+    let mut all = Vec::new();
+    for run in 1..=runs {
+        eprintln!("run {run}/{runs}");
+        all.push(pass(agent, seen, questions, judge_with).await);
+    }
+    Ok(all)
+}
+
+async fn pass(
+    agent: &Agent,
+    seen: &Seen,
+    questions: &[GoldenQuestion],
+    judge_with: Option<&dyn Provider>,
+) -> Vec<Outcome> {
     let mut results = Vec::new();
     let mut previous: Vec<String> = Vec::new();
     for (i, q) in questions.iter().enumerate() {
@@ -250,121 +269,284 @@ pub async fn run(
         {
             match judge(provider, &answer, &passages).await {
                 Ok(j) => r.judgement = Some(j),
-                Err(e) => eprintln!("  judge error: {e}"),
+                Err(e) => {
+                    eprintln!("  judge error: {e}");
+                    r.judge_error = true;
+                }
             }
             // Without this, a judge that always agrees would look like a perfect result.
             if !previous.is_empty() {
                 match judge(provider, &answer, &previous).await {
                     Ok(j) => r.control = Some(j),
-                    Err(e) => eprintln!("  judge error: {e}"),
+                    Err(e) => {
+                        eprintln!("  judge error: {e}");
+                        r.judge_error = true;
+                    }
                 }
             }
         }
         previous = passages;
         results.push(r);
     }
-    Ok(results)
+    results
 }
 
-fn share(part: usize, whole: usize) -> String {
+/// What the runs of one question say, judged on citing an expected document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stability {
+    StablePass,
+    StableFail,
+    Flaky,
+    /// A run failed with an error and the completed ones agree, so neither label is earned.
+    Incomplete,
+}
+
+impl Stability {
+    fn of(runs: &[&Outcome]) -> Self {
+        let completed = runs.iter().filter(|r| !r.error).count();
+        let passed = runs.iter().filter(|r| r.passed()).count();
+        if passed > 0 && passed < completed {
+            Self::Flaky
+        } else if completed < runs.len() {
+            Self::Incomplete
+        } else if passed == completed {
+            Self::StablePass
+        } else {
+            Self::StableFail
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::StablePass => "stable pass",
+            Self::StableFail => "stable fail",
+            Self::Flaky => "flaky",
+            Self::Incomplete => "incomplete",
+        }
+    }
+}
+
+impl Outcome {
+    fn passed(&self) -> bool {
+        !self.error && self.expected_citations > 0
+    }
+}
+
+fn percent(part: usize, whole: usize) -> String {
     if whole == 0 {
         return "n/a".into();
     }
-    format!(
-        "{part}/{whole} ({:.0}%)",
-        100.0 * part as f64 / whole as f64
-    )
+    format!("{:.0}%", 100.0 * part as f64 / whole as f64)
 }
 
-pub fn to_markdown(results: &[Outcome], model: &str, date: &str) -> String {
-    let ran: Vec<&Outcome> = results.iter().filter(|r| !r.error).collect();
-    let count = |f: fn(&&&Outcome) -> bool| ran.iter().filter(f).count();
-    let sum = |f: fn(&&Outcome) -> usize| ran.iter().map(f).sum::<usize>();
+/// One table row: the fraction in each run, then the mean, lowest and highest of the rates.
+fn row(name: &str, per_run: &[(usize, usize)]) -> String {
+    let rates: Vec<f64> = per_run
+        .iter()
+        .filter(|(_, whole)| *whole > 0)
+        .map(|&(part, whole)| 100.0 * part as f64 / whole as f64)
+        .collect();
+    let mut line = format!("| {name} |");
+    for (part, whole) in per_run {
+        let _ = write!(line, " {part}/{whole} |");
+    }
+    if rates.is_empty() {
+        line.push_str(" n/a | n/a | n/a |");
+    } else {
+        let mean = rates.iter().sum::<f64>() / rates.len() as f64;
+        let low = rates.iter().copied().fold(f64::INFINITY, f64::min);
+        let high = rates.iter().copied().fold(0.0, f64::max);
+        let _ = write!(line, " {mean:.1}% | {low:.1}% | {high:.1}% |");
+    }
+    line.push('\n');
+    line
+}
+
+fn list(ids: &[&str]) -> String {
+    if ids.is_empty() {
+        "none".into()
+    } else {
+        ids.join(", ")
+    }
+}
+
+pub fn to_markdown(runs: &[Vec<Outcome>], model: &str, date: &str) -> String {
+    let questions = runs.first().map_or(0, Vec::len);
+    let per_question: Vec<Vec<&Outcome>> = (0..questions)
+        .map(|i| runs.iter().map(|run| &run[i]).collect())
+        .collect();
+    let errors = runs.iter().flatten().filter(|r| r.error).count();
+    let judge_errors = runs.iter().flatten().filter(|r| r.judge_error).count();
     let mut md = format!(
-        "# Answer quality\n\nRun on {date} against `{model}`: {} answerable golden questions, \
-         one run each, {} of them failed with an error and are left out below. Model output \
-         varies between runs.\n\n## Deterministic checks\n\n| Check | Result |\n|---|---|\n",
-        results.len(),
-        results.len() - ran.len()
+        "# Answer quality\n\nRun on {date} against `{model}`: {questions} answerable golden \
+         questions, {} run(s) each, {} answers in all. {errors} answer(s) failed with an error; \
+         {judge_errors} answer(s) had a failed judge call. A question passes a run when the \
+         answer cites an expected document.\n",
+        runs.len(),
+        questions * runs.len(),
     );
-    let rows = [
-        (
-            "Answers with at least one citation",
-            share(count(|r| r.citations > 0), ran.len()),
-        ),
-        (
-            "Answers citing an expected document",
-            share(count(|r| r.expected_citations > 0), ran.len()),
-        ),
-        (
-            "Citations that point at an expected document",
-            share(sum(|r| r.expected_citations), sum(|r| r.citations)),
-        ),
-        (
-            "Markers pointing at no provided source (dropped)",
-            sum(|r| r.invalid_markers).to_string(),
-        ),
-        (
-            "Sentences that carry a citation",
-            share(sum(|r| r.cited_sentences), sum(|r| r.sentences)),
-        ),
-        (
-            "Cited sentences with half their words in the cited passages",
-            share(sum(|r| r.supported_sentences), sum(|r| r.cited_sentences)),
-        ),
-    ];
-    for (name, value) in rows {
-        let _ = writeln!(md, "| {name} | {value} |");
-    }
-    let judged: Vec<Judgement> = ran.iter().filter_map(|r| r.judgement).collect();
-    if !judged.is_empty() {
-        md.push_str(
-            "\n## Model judge\n\nThe same model that wrote the answers judged them, which favours \
-             them. Treat this as a smoke test, not a measurement of truth.\n\n| Verdict | Answers |\n|---|---|\n",
-        );
-        for (name, v) in [
-            ("Supported", Judgement::Supported),
-            ("Partly supported", Judgement::Partial),
-            ("Unsupported", Judgement::Unsupported),
-            ("No usable reply", Judgement::Unclear),
-        ] {
-            let n = judged.iter().filter(|j| **j == v).count();
-            let _ = writeln!(md, "| {name} | {} |", share(n, judged.len()));
-        }
-        let controls: Vec<Judgement> = ran.iter().filter_map(|r| r.control).collect();
-        let rejected = controls
+
+    let ids = |wanted: Stability| -> Vec<&str> {
+        per_question
             .iter()
-            .filter(|j| **j == Judgement::Unsupported)
-            .count();
+            .filter(|q| Stability::of(q) == wanted)
+            .map(|q| q[0].id.as_str())
+            .collect()
+    };
+    md.push_str("\n## Stability\n\n| Label | Questions | Ids |\n|---|---|---|\n");
+    for label in [
+        Stability::StablePass,
+        Stability::StableFail,
+        Stability::Flaky,
+        Stability::Incomplete,
+    ] {
+        let found = ids(label);
+        let shown = if label == Stability::StablePass {
+            "see below".into()
+        } else {
+            list(&found)
+        };
+        let _ = writeln!(md, "| {} | {} | {shown} |", label.name(), found.len());
+    }
+    let flaky = ids(Stability::Flaky);
+    let _ = writeln!(
+        md,
+        "\nChurn: {} of {questions} questions changed outcome between runs ({}).",
+        flaky.len(),
+        list(&flaky)
+    );
+    for (n, pair) in runs.windows(2).enumerate() {
+        let moved = |from: bool| -> Vec<&str> {
+            pair[0]
+                .iter()
+                .zip(&pair[1])
+                .filter(|(a, b)| !a.error && !b.error)
+                .filter(|(a, b)| a.passed() == from && b.passed() != from)
+                .map(|(a, _)| a.id.as_str())
+                .collect()
+        };
         let _ = writeln!(
             md,
-            "
-Control: the judge was also shown each answer with the previous question's passages, which it should reject. It said unsupported for {}.",
-            share(rejected, controls.len())
+            "- Run {} to run {}: fail to pass: {}; pass to fail: {}.",
+            n + 1,
+            n + 2,
+            list(&moved(false)),
+            list(&moved(true))
         );
     }
-    md.push_str("\n## Per question\n\n| Question | Citations (expected) | Sentences cited / supported | Judge |\n|---|---|---|---|\n");
-    for r in results {
+    // The pass label hides smaller movement, so count that too.
+    let varied = |f: &dyn Fn(&Outcome) -> String| {
+        per_question
+            .iter()
+            .filter(|q| {
+                let seen: HashSet<String> = q.iter().filter(|r| !r.error).map(|r| f(r)).collect();
+                seen.len() > 1
+            })
+            .count()
+    };
+    let _ = writeln!(
+        md,
+        "\nBelow the pass label, among completed runs: the number of citations changed for {} \
+         questions, and the share of cited sentences for {}.",
+        varied(&|r| r.citations.to_string()),
+        varied(&|r| percent(r.cited_sentences, r.sentences)),
+    );
+
+    md.push_str("\n## Totals across runs\n\n| Check |");
+    for n in 1..=runs.len() {
+        let _ = write!(md, " Run {n} |");
+    }
+    let _ = writeln!(
+        md,
+        " Mean | Min | Max |\n|---|{}---|---|---|",
+        "---|".repeat(runs.len())
+    );
+    let over = |f: &dyn Fn(&[&Outcome]) -> (usize, usize)| -> Vec<(usize, usize)> {
+        runs.iter()
+            .map(|run| f(&run.iter().filter(|r| !r.error).collect::<Vec<_>>()))
+            .collect()
+    };
+    let sum = |ran: &[&Outcome], f: fn(&Outcome) -> usize| ran.iter().map(|r| f(r)).sum::<usize>();
+    md.push_str(&row(
+        "Answers citing an expected document",
+        &over(&|ran| (ran.iter().filter(|r| r.passed()).count(), ran.len())),
+    ));
+    md.push_str(&row(
+        "Answers with at least one citation",
+        &over(&|ran| (ran.iter().filter(|r| r.citations > 0).count(), ran.len())),
+    ));
+    md.push_str(&row(
+        "Citations that point at an expected document",
+        &over(&|ran| {
+            (
+                sum(ran, |r| r.expected_citations),
+                sum(ran, |r| r.citations),
+            )
+        }),
+    ));
+    md.push_str(&row(
+        "Sentences that carry a citation",
+        &over(&|ran| (sum(ran, |r| r.cited_sentences), sum(ran, |r| r.sentences))),
+    ));
+    md.push_str(&row(
+        "Cited sentences with half their words in the cited passages",
+        &over(&|ran| {
+            (
+                sum(ran, |r| r.supported_sentences),
+                sum(ran, |r| r.cited_sentences),
+            )
+        }),
+    ));
+    if runs.iter().flatten().any(|r| r.judgement.is_some()) {
+        let verdicts = |ran: &[&Outcome], f: fn(&Outcome) -> Option<Judgement>, v: Judgement| {
+            let all: Vec<Judgement> = ran.iter().filter_map(|r| f(r)).collect();
+            (all.iter().filter(|j| **j == v).count(), all.len())
+        };
+        md.push_str(&row(
+            "Judge: answer supported",
+            &over(&|ran| verdicts(ran, |r| r.judgement, Judgement::Supported)),
+        ));
+        md.push_str(&row(
+            "Judge control: wrong passages rejected",
+            &over(&|ran| verdicts(ran, |r| r.control, Judgement::Unsupported)),
+        ));
+    }
+    let _ = writeln!(
+        md,
+        "\nMarkers pointing at no provided source (dropped), all runs: {}.",
+        runs.iter()
+            .flatten()
+            .map(|r| r.invalid_markers)
+            .sum::<usize>()
+    );
+
+    md.push_str("\n## Per question\n\nOne entry per run, in run order.\n\n| Question | Label | Runs citing the expected document | Citations (expected) | Share of sentences cited | Judge |\n|---|---|---|---|---|---|\n");
+    for q in &per_question {
+        let each = |f: &dyn Fn(&Outcome) -> String| {
+            q.iter()
+                .map(|r| if r.error { "error".into() } else { f(r) })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         let _ = writeln!(
             md,
-            "| {} | {} ({}) | {}/{} of {} | {} |",
-            r.id,
-            r.citations,
-            r.expected_citations,
-            r.supported_sentences,
-            r.cited_sentences,
-            r.sentences,
-            if r.error {
-                "error".to_owned()
-            } else {
-                r.judgement.map_or("-".into(), |j| format!("{j:?}"))
-            }
+            "| {} | {} | {} of {} | {} | {} | {} |",
+            q[0].id,
+            Stability::of(q).name(),
+            q.iter().filter(|r| r.passed()).count(),
+            q.len(),
+            each(&|r| format!("{} ({})", r.citations, r.expected_citations)),
+            each(&|r| percent(r.cited_sentences, r.sentences)),
+            each(&|r| r.judgement.map_or("-".into(), |j| format!("{j:?}"))),
         );
     }
     md.push_str(
-        "\n## Limits\n\nA small set, one run, one model. An \"expected document\" is the golden \
-         set's label, and another chapter can be an equally good source. The word check cannot \
-         tell a claim from its negation and penalises paraphrase.\n",
+        "\n## Limits\n\nA small set, one model, a few runs in one sitting: a question that was \
+         stable here can still flip on another day. An \"expected document\" is the golden set's \
+         label, and another chapter can be an equally good source. The word check cannot tell a \
+         claim from its negation and penalises paraphrase. The judge is the same model that \
+         wrote the answers, which favours them. The client retries a failed model call before it \
+         counts as an error here.\n",
     );
     md
 }
@@ -383,6 +565,52 @@ mod tests {
                       Penguins migrate across frozen oceans yearly [2]. No marker here.";
         assert_eq!(sentences(answer).len(), 3);
         assert_eq!(support(answer, &passages), (3, 2, 1));
+    }
+
+    #[test]
+    fn churn_is_reported_even_when_totals_match() {
+        let outcome = |id: &str, expected: usize, error: bool| Outcome {
+            id: id.into(),
+            error,
+            citations: 1,
+            expected_citations: expected,
+            sentences: 2,
+            cited_sentences: 1,
+            ..Outcome::default()
+        };
+        // a and b swap places, so each run passes two of the four answers that count.
+        let runs = vec![
+            vec![
+                outcome("a", 1, false),
+                outcome("b", 0, false),
+                outcome("c", 1, false),
+                outcome("d", 0, false),
+            ],
+            vec![
+                outcome("a", 0, false),
+                outcome("b", 1, false),
+                outcome("c", 0, true),
+                outcome("d", 0, false),
+            ],
+        ];
+        let md = to_markdown(&runs, "m", "today");
+        assert!(
+            md.contains("Churn: 2 of 4 questions changed outcome between runs (a, b)."),
+            "{md}"
+        );
+        assert!(md.contains("fail to pass: b; pass to fail: a."), "{md}");
+        assert!(md.contains("| stable fail | 1 | d |"), "{md}");
+        assert!(md.contains("| incomplete | 1 | c |"), "{md}");
+        assert!(
+            md.contains(
+                "| Answers citing an expected document | 2/4 | 1/3 | 41.7% | 33.3% | 50.0% |"
+            ),
+            "{md}"
+        );
+        assert!(
+            md.contains("| c | incomplete | 1 of 2 | 1 (1), error |"),
+            "{md}"
+        );
     }
 
     #[test]

@@ -95,6 +95,9 @@ enum Command {
         /// Also ask the model whether each answer is supported (a second call per answer).
         #[arg(long)]
         judge: bool,
+        /// How many times each question is run, to see which outcomes are unstable.
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
+        runs: u32,
     },
     /// Build and inspect the knowledge graph (needs `--features graph` and Neo4j).
     #[cfg(feature = "graph")]
@@ -211,7 +214,8 @@ async fn main() -> Result<()> {
             out,
             limit,
             judge,
-        } => answers_cmd(&settings, &golden, &out, limit, judge).await,
+            runs,
+        } => answers_cmd(&settings, &golden, &out, limit, judge, runs as usize).await,
         #[cfg(feature = "graph")]
         Command::Graph { action } => match action {
             GraphAction::Build {
@@ -561,6 +565,7 @@ async fn answers_cmd(
     out: &Path,
     limit: usize,
     judge: bool,
+    runs: usize,
 ) -> Result<()> {
     let questions = answers::sample(golden::load(golden_path)?, limit);
     let (retriever, _) = build_retriever(settings, false).await?;
@@ -579,7 +584,7 @@ async fn answers_cmd(
         agent_config(settings),
     );
     let judge_with = judge.then_some(provider.as_ref());
-    let results = answers::run(&agent, &seen, &questions, judge_with).await?;
+    let results = answers::run(&agent, &seen, &questions, judge_with, runs).await?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();

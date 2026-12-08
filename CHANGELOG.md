@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `answers` runs each question several times (`--runs`, default 3) and reports stable and flaky
+  questions, totals as mean, min and max, and failed calls.
+- The retrieval report lists which questions move up and down between modes.
+
 ## 0.2.0 (2026-12-08)
 
 - API keys can expire (`keys add --expires-days`) and be rotated with a grace period

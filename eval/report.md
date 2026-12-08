@@ -13,6 +13,16 @@ documents returned to a user who must not see them; it must be 0.
 | hybrid+rerank | 0.842 | 0.947 | 0.965 | 0.965 | 0.898 | 0 | 1068 | 1253 |
 | hybrid+graph | 0.789 | 0.930 | 0.965 | 0.965 | 0.859 | 0 | 321 | 643 |
 
+## Churn between modes
+
+Answerable questions whose first expected document changed rank (up means closer to rank 1; `-` means not retrieved). Retrieval has no sampling step, so each mode is run once.
+
+| From | To | Moved up | Moved down |
+|---|---|---|---|
+| vector | hybrid | 6: rb02 (2 to 1), rb18 (2 to 1), rb21 (3 to 2), rb31 (2 to 1), rb40 (2 to 1), rb46 (2 to 1) | 5: rb12 (2 to 5), rb14 (1 to 3), rb16 (5 to -), rb48 (1 to 2), rb49 (1 to -) |
+| hybrid | hybrid+rerank | 3: rb14 (3 to 1), rb21 (2 to 1), rb48 (2 to 1) | 6: rb02 (1 to 2), rb26 (1 to 2), rb35 (1 to 2), rb43 (1 to 2), rb44 (1 to 2), rb46 (1 to 2) |
+| hybrid | hybrid+graph | 2: rb16 (- to 4), rb48 (2 to 1) | 9: rb07 (1 to 3), rb12 (5 to -), rb21 (2 to 3), rb23 (1 to 5), rb40 (1 to 2), rb42 (1 to 2), rb43 (1 to 2), rb45 (1 to 2), rb46 (1 to 2) |
+
 ## MRR@10 by question category
 
 | Category | Questions | vector | bm25 | hybrid | hybrid+rerank | hybrid+graph |
