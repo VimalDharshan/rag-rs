@@ -246,7 +246,7 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
   against a mock. The graph did not help.
 - **Not production security.** API keys only, no TLS, no key rotation; prompt injection is
   mitigated, not solved.
-- **Narrow scope.** Markdown, text and simple PDF (no OCR; rotated and off-page text in real PDFs becomes noise), English BM25, no conversation memory, one ingest at a
+- **Narrow scope.** Markdown, text and simple PDF (no OCR; real PDFs lose tables, and hidden text can be indexed), English BM25, no conversation memory, one ingest at a
   time, and the optional graph can go stale if only `ingest` is re-run.
 
 ## Development

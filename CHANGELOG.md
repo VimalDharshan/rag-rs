@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- PDF extraction: text outside the page is dropped, sideways text forms lines, repeated headers
+  and footers are found by position, and words split across pages are rejoined. PDFs are
+  re-indexed once.
 - Sources and citations carry the document `version` (content hash) and `modified` time.
 - A running server follows the API key file: added, changed and removed keys apply to the next
   request. New `keys groups` command. An invalid key file rejects every request.

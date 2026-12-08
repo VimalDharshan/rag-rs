@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Part of every PDF's ingest fingerprint: bump it when extraction changes, so PDFs re-index.
-pub const EXTRACTOR_VERSION: &str = "pdf-v1";
+pub const EXTRACTOR_VERSION: &str = "pdf-v2";
 
 /// Why a PDF produced no document.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -50,8 +50,12 @@ struct Line {
 #[derive(Default)]
 struct Collector {
     height: f64,
+    /// The visible page: left, bottom, right, top.
+    bounds: Option<(f64, f64, f64, f64)>,
     lines: Vec<Line>,
     last_end: f64,
+    /// Whether the last line is of rotated text, and in which direction.
+    last_angle: i32,
 }
 
 impl OutputDev for Collector {
@@ -62,6 +66,7 @@ impl OutputDev for Collector {
         _: Option<(f64, f64, f64, f64)>,
     ) -> Result<(), OutputError> {
         self.height = media_box.ury - media_box.lly;
+        self.bounds = Some((media_box.llx, media_box.lly, media_box.urx, media_box.ury));
         Ok(())
     }
     fn end_page(&mut self) -> Result<(), OutputError> {
@@ -75,7 +80,24 @@ impl OutputDev for Collector {
         font_size: f64,
         char: &str,
     ) -> Result<(), OutputError> {
-        let (x, y) = (trm.m31, self.height - trm.m32);
+        // Text placed outside the page is not shown by a viewer (printer's slugs, or text
+        // hidden on purpose), so it is not indexed.
+        if let Some((left, bottom, right, top)) = self.bounds
+            && (trm.m31 < left - 1.0
+                || trm.m31 > right + 1.0
+                || trm.m32 < bottom - 1.0
+                || trm.m32 > top + 1.0)
+        {
+            return Ok(());
+        }
+        // Measure along and across the writing direction, so that sideways text forms lines
+        // too instead of one line per letter.
+        let angle = trm.m12.atan2(trm.m11);
+        let (sin, cos) = angle.sin_cos();
+        let down = self.height - trm.m32;
+        let x = trm.m31 * cos + trm.m32 * sin;
+        let y = down * cos + trm.m31 * sin;
+        let angle = angle.to_degrees().round() as i32;
         // Side of a square with the area of the transformed em box.
         let scale_x = (trm.m11.powi(2) + trm.m12.powi(2)).sqrt();
         let scale_y = (trm.m21.powi(2) + trm.m22.powi(2)).sqrt();
@@ -83,7 +105,9 @@ impl OutputDev for Collector {
         let same_line = self
             .lines
             .last()
-            .is_some_and(|l| (l.y - y).abs() <= size.max(l.size) * 0.5);
+            .is_some_and(|l| (l.y - y).abs() <= size.max(l.size) * 0.5)
+            && angle == self.last_angle;
+        self.last_angle = angle;
         if !same_line {
             self.lines.push(Line {
                 text: String::new(),
@@ -165,7 +189,7 @@ fn extract_inner(bytes: &[u8]) -> Result<PdfText, PdfSkip> {
         heights.push(collector.height);
         pages.push(collector.lines);
     }
-    strip_repeated(&mut pages);
+    strip_repeated(&mut pages, &heights);
 
     let visible: usize = pages
         .iter()
@@ -182,8 +206,11 @@ fn extract_inner(bytes: &[u8]) -> Result<PdfText, PdfSkip> {
     let mut offsets: Vec<Vec<usize>> = Vec::new();
     for (lines, &number) in pages.iter().zip(&numbers) {
         let mut here = Vec::with_capacity(lines.len());
-        if !lines.is_empty() {
-            if !body.is_empty() {
+        if let Some(first) = lines.first() {
+            // A word hyphenated across the page break is rejoined, like one across lines.
+            if ends_with_split_word(&body) && first.text.starts_with(char::is_lowercase) {
+                body.pop();
+            } else if !body.is_empty() {
                 body.push('\n');
             }
             starts.push((body.len(), number));
@@ -236,39 +263,60 @@ fn ends_with_split_word(body: &str) -> bool {
 }
 
 /// A line's identity for header and footer detection: page numbers differ from page to page, so
-/// digits are ignored.
+/// every run of digits counts as the same thing.
 fn signature(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_whitespace())
-        .map(|c| if c.is_ascii_digit() { '#' } else { c })
-        .collect()
+    let mut out = String::new();
+    for c in text.chars().filter(|c| !c.is_whitespace()) {
+        if !c.is_ascii_digit() {
+            out.push(c);
+        } else if !out.ends_with('#') {
+            out.push('#');
+        }
+    }
+    out
 }
 
-/// Removes lines that sit among the first or last two lines of most pages.
-fn strip_repeated(pages: &mut [Vec<Line>]) {
+/// Which lines of a page are candidates for a header or footer, whatever order the file draws
+/// them in: of the two highest, those in the top fifth of the sheet, and of the two lowest, those
+/// in the bottom fifth. A short page's last body line is therefore never taken for a footer.
+fn edges(page: &[Line], height: f64) -> HashSet<usize> {
+    let mut order: Vec<usize> = (0..page.len()).collect();
+    order.sort_by(|a, b| page[*a].y.total_cmp(&page[*b].y));
+    let headers = order.iter().take(2).filter(|i| page[**i].y < height * 0.2);
+    let footers = order
+        .iter()
+        .rev()
+        .take(2)
+        .filter(|i| page[**i].y > height * 0.8);
+    headers.chain(footers).copied().collect()
+}
+
+/// Removes header and footer lines that repeat across pages. A candidate goes when it is on at
+/// least two fifths of the pages with text (left and right pages often differ), and on three, or
+/// on both pages of a two-page document. A single page offers nothing to compare.
+fn strip_repeated(pages: &mut [Vec<Line>], heights: &[f64]) {
     let with_text = pages.iter().filter(|p| !p.is_empty()).count();
-    if with_text < 3 {
+    if with_text < 2 {
         return;
     }
-    let edge = |len: usize, i: usize| i < 2 || i + 2 >= len;
+    let candidates: Vec<HashSet<usize>> = pages
+        .iter()
+        .zip(heights)
+        .map(|(page, height)| edges(page, *height))
+        .collect();
     let mut seen: HashMap<String, usize> = HashMap::new();
-    for page in pages.iter() {
-        let unique: HashSet<String> = page
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| edge(page.len(), *i))
-            .map(|(_, l)| signature(&l.text))
-            .collect();
+    for (page, found) in pages.iter().zip(&candidates) {
+        let unique: HashSet<String> = found.iter().map(|i| signature(&page[*i].text)).collect();
         for s in unique {
             *seen.entry(s).or_default() += 1;
         }
     }
-    let needed = (with_text * 3).div_ceil(5).max(3);
-    for page in pages.iter_mut() {
-        let len = page.len();
+    let needed = (with_text * 2).div_ceil(5).max(3.min(with_text));
+    for (page, found) in pages.iter_mut().zip(&candidates) {
         let mut i = 0;
         page.retain(|l| {
-            let drop = edge(len, i) && seen.get(&signature(&l.text)).is_some_and(|n| *n >= needed);
+            let drop =
+                found.contains(&i) && seen.get(&signature(&l.text)).is_some_and(|n| *n >= needed);
             i += 1;
             !drop
         });
@@ -497,36 +545,45 @@ fn outline_headings(
 mod tests {
     use super::*;
 
-    fn line(text: &str) -> Line {
+    fn at(text: &str, y: f64) -> Line {
         Line {
             text: text.into(),
-            y: 0.0,
+            y,
             size: 10.0,
         }
     }
 
     #[test]
     fn running_headers_and_page_numbers_are_removed_but_body_lines_stay() {
-        let mut pages: Vec<Vec<Line>> = (1..=5)
-            .map(|n| {
-                vec![
-                    line("My Handbook"),
-                    line(&format!("body of page {n} alpha")),
-                    line(&format!("unique {}", "x".repeat(n))),
-                    line("shared middle line"),
-                    line(&format!("more {}", "y".repeat(n))),
-                    line(&format!("closing {}", "z".repeat(n))),
-                    line(&format!("Page {n}")),
-                ]
-            })
-            .collect();
-        strip_repeated(&mut pages);
-        for page in &pages {
-            let text: Vec<&str> = page.iter().map(|l| l.text.as_str()).collect();
-            assert!(!text.contains(&"My Handbook"), "{text:?}");
-            assert!(!text.iter().any(|t| t.starts_with("Page ")), "{text:?}");
-            assert!(text.contains(&"shared middle line"), "not at an edge");
+        // Drawn out of visual order: the footer comes first in the file.
+        let page = |n: usize| {
+            vec![
+                at(&format!("Page {n} of 12"), 780.0),
+                at("My Handbook", 20.0),
+                at(&format!("body of page {n} alpha"), 100.0),
+                at("shared middle line", 400.0),
+                at(&format!("more {}", "y".repeat(n)), 500.0),
+                at(&format!("closing {}", "z".repeat(n)), 700.0),
+            ]
+        };
+        for count in [2, 12] {
+            let mut pages: Vec<Vec<Line>> = (1..=count).map(page).collect();
+            strip_repeated(&mut pages, &vec![800.0; count]);
+            for page in &pages {
+                let text: Vec<&str> = page.iter().map(|l| l.text.as_str()).collect();
+                assert!(!text.contains(&"My Handbook"), "{text:?}");
+                assert!(!text.iter().any(|t| t.starts_with("Page ")), "{text:?}");
+                assert!(text.contains(&"shared middle line"), "not at an edge");
+            }
         }
+    }
+
+    #[test]
+    fn a_two_page_document_keeps_repeated_lines_away_from_the_margins() {
+        let page = || vec![at("Same sentence", 300.0), at("Another one", 500.0)];
+        let mut pages = vec![page(), page()];
+        strip_repeated(&mut pages, &[800.0, 800.0]);
+        assert_eq!(pages[0].len(), 2);
     }
 
     #[test]
