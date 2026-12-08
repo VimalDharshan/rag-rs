@@ -92,6 +92,8 @@ fn hit_from_point(point: ScoredPoint) -> Result<Hit, StoreError> {
             .get("page_end")
             .and_then(serde_json::Value::as_u64)
             .map(|p| p as u32),
+        version: text("content_hash"),
+        modified: None,
         text: text("text").ok_or_else(|| malformed("text"))?,
         score: point.score,
     })
@@ -198,6 +200,8 @@ impl KeywordSearch for TantivySearcher {
                         .filter_map(|v| v.as_u64())
                         .max()
                         .map(|p| p as u32),
+                    version: get(f.content_hash),
+                    modified: None,
                     text: get(f.text).ok_or_else(|| malformed("text"))?,
                     score,
                 })

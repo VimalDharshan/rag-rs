@@ -43,6 +43,12 @@ sees nothing.
 
 `rag-rs serve` starts an HTTP server:
 
+- Every entry in `sources` and `citations` carries `version`, the BLAKE3 hash of the file the
+  text was indexed from, and `modified`, that file's modification time (UTC, RFC 3339). `modified`
+  is the filesystem time, so a fresh clone or copy of a corpus shows when it was copied, not when
+  the document was written. It is `null` when unknown: graph results, a document whose index and
+  manifest disagree (for example during an ingest), or a server that cannot read the manifest.
+  Documents indexed before this feature get both on the next ingest, without re-embedding.
 - `POST /query` with `{"question": "..."}` streams server-sent events: `sources` (numbered
   chunks put in the prompt), `token` (answer text), `tool_call` (the model searched again),
   `citations` (only the sources the answer actually cites, validated against the numbers that

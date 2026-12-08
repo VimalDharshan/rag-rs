@@ -22,6 +22,9 @@ pub struct Entry {
     /// to the groups alone is applied in place, without chunking or embedding.
     pub fingerprint: String,
     pub content_hash: String,
+    /// File modification time (Unix seconds) when this content was first indexed.
+    #[serde(default)]
+    pub modified: Option<u64>,
     pub chunks: u32,
     /// ACL groups the indexes currently hold for this document.
     #[serde(default)]
@@ -103,6 +106,7 @@ mod tests {
                 doc_id: DocumentId::from_source("a.md"),
                 fingerprint: "f".into(),
                 content_hash: "c".into(),
+                modified: None,
                 chunks: 4,
                 acl_groups: vec!["public".into()],
             },

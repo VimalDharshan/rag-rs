@@ -23,6 +23,8 @@ fn hit(source: &str, text: &str) -> Hit {
         section: None,
         page: None,
         page_end: None,
+        version: None,
+        modified: None,
         text: text.into(),
         score: 1.0,
     }

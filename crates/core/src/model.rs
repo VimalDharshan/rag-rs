@@ -67,6 +67,12 @@ pub struct Hit {
     pub page: Option<u32>,
     #[serde(default)]
     pub page_end: Option<u32>,
+    /// `content_hash` of the document version this text was indexed from.
+    #[serde(default)]
+    pub version: Option<String>,
+    /// When that version of the file was last modified (RFC 3339, UTC), if known.
+    #[serde(default)]
+    pub modified: Option<String>,
     pub text: String,
     pub score: f32,
 }
@@ -89,6 +95,8 @@ impl Hit {
             section: self.section.clone(),
             page: self.page,
             page_end: self.page_end,
+            version: self.version.clone(),
+            modified: self.modified.clone(),
         }
     }
 }
@@ -103,6 +111,10 @@ pub struct Citation {
     pub page: Option<u32>,
     #[serde(default)]
     pub page_end: Option<u32>,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub modified: Option<String>,
 }
 
 #[cfg(test)]
@@ -119,6 +131,8 @@ mod tests {
             section: Some("Intro".into()),
             page: None,
             page_end: None,
+            version: None,
+            modified: None,
         };
         let json = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Citation>(&json).unwrap(), c);

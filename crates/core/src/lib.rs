@@ -5,6 +5,7 @@ pub mod error;
 pub mod ids;
 pub mod model;
 pub mod telemetry;
+pub mod time;
 
 pub use config::{ChunkStrategy, ChunkUnit, LogFormat, Secret, Settings};
 pub use error::CoreError;

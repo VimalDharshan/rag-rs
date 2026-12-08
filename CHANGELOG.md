@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sources and citations carry the document `version` (content hash) and `modified` time.
 - A running server follows the API key file: added, changed and removed keys apply to the next
   request. New `keys groups` command. An invalid key file rejects every request.
 - CI: fmt, clippy, tests, cargo-deny, and the golden set with a leak and score gate.

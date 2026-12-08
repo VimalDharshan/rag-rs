@@ -326,6 +326,9 @@ fn hit_from_row(row: &neo4rs::Row, chunk_id: ChunkId) -> Hit {
         section: opt("section"),
         page,
         page_end,
+        // The graph does not store document versions.
+        version: None,
+        modified: None,
         text: opt("text").unwrap_or_default(),
         score: 0.0,
     }

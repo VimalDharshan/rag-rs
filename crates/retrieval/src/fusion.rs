@@ -47,6 +47,8 @@ mod tests {
             section: None,
             page: None,
             page_end: None,
+            version: None,
+            modified: None,
             text: format!("c{n}"),
             score: 0.0,
         }

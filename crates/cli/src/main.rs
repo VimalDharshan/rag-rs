@@ -3,13 +3,13 @@ mod graph_cmd;
 mod safety;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use rag_agent::{Agent, AgentConfig, RetrieverSearch};
+use rag_agent::{Agent, AgentConfig, RetrieverSearch, Search, SearchError};
 use rag_api::{AppState, router};
 use rag_core::{Settings, telemetry};
 use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
 use rag_eval::report::format_utc;
 use rag_eval::{Environment, Report, golden};
-use rag_ingest::{Chunker, IngestOptions, Ingestor, Manifest};
+use rag_ingest::{Chunker, Freshness, IngestOptions, Ingestor, Manifest};
 use rag_llm::{Fallback, Ollama, OpenAiCompatible, Policy, Provider, Reliable};
 use rag_retrieval::{
     KeywordWriter, Mode, QdrantStore, Retriever, RetrieverConfig, TantivySearcher, TantivyWriter,
@@ -197,6 +197,25 @@ async fn main() -> Result<()> {
             min_hit5,
             min_mrr,
         } => eval(&settings, &golden, &out, min_hit5, min_mrr).await,
+    }
+}
+
+/// Adds each result's last-modified time, which the indexes do not hold.
+struct DatedSearch<S> {
+    inner: S,
+    freshness: Freshness,
+}
+
+impl<S: Search> Search for DatedSearch<S> {
+    fn search<'a>(
+        &'a self,
+        query: &'a rag_core::Query,
+    ) -> futures::future::BoxFuture<'a, Result<Vec<rag_core::Hit>, SearchError>> {
+        Box::pin(async move {
+            let mut hits = self.inner.search(query).await?;
+            self.freshness.stamp(&mut hits);
+            Ok(hits)
+        })
     }
 }
 
@@ -402,7 +421,8 @@ async fn search(
             groups,
         },
     };
-    let hits = retriever.search(&q, mode).await?;
+    let mut hits = retriever.search(&q, mode).await?;
+    Freshness::new(Manifest::path_in(&settings.data_dir)).stamp(&mut hits);
     if hits.is_empty() {
         println!("no results visible to groups {:?}", q.principal.groups);
     }
@@ -410,7 +430,7 @@ async fn search(
         let snippet: String = h.text.split_whitespace().collect::<Vec<_>>().join(" ");
         let snippet: String = snippet.chars().take(160).collect();
         println!(
-            "{}. [{:.4}] {}{} {}\n   {}",
+            "{}. [{:.4}] {}{} {}{}\n   {}",
             i + 1,
             h.score,
             h.source,
@@ -420,6 +440,10 @@ async fn search(
             h.section
                 .as_deref()
                 .map(|s| format!("({s})"))
+                .unwrap_or_default(),
+            h.modified
+                .as_deref()
+                .map(|t| format!(" modified {t}"))
                 .unwrap_or_default(),
             snippet
         );
@@ -481,7 +505,10 @@ fn build_agent(settings: &Settings, retriever: CliRetriever, mode: Mode) -> Resu
     };
     Ok(Agent::new(
         provider,
-        Arc::new(RetrieverSearch { retriever, mode }),
+        Arc::new(DatedSearch {
+            inner: RetrieverSearch { retriever, mode },
+            freshness: Freshness::new(Manifest::path_in(&settings.data_dir)),
+        }),
         config,
     ))
 }

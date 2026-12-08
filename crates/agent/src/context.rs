@@ -143,6 +143,8 @@ mod tests {
             section: Some("Intro \"q\"".into()),
             page: None,
             page_end: None,
+            version: None,
+            modified: None,
             text: text.into(),
             score: 1.0,
         }

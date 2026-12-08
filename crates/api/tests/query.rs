@@ -29,6 +29,8 @@ fn doc(source: &str, text: &str) -> Hit {
         section: Some("Section".into()),
         page: None,
         page_end: None,
+        version: None,
+        modified: None,
         text: text.into(),
         score: 1.0,
     }

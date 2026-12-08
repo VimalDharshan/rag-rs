@@ -189,6 +189,13 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             source: e,
         })?;
         let content_hash = blake3::hash(&bytes).to_hex().to_string();
+        // Not part of the fingerprint: touching a file without changing it re-indexes nothing.
+        let modified = tokio::fs::metadata(path)
+            .await
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
         // PDF groups come from files beside the PDF, so an unchanged PDF is not parsed again.
         let (parsed, acl_groups) = if kind == SourceKind::Pdf {
             (None, acl::pdf_groups(base, path, &opts.pdf_acl_groups))
@@ -203,6 +210,13 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         let fingerprint = self.fingerprint(&content_hash, kind);
         let doc_id = DocumentId::from_source(source);
 
+        // Manifests written before modification times were recorded get them filled in.
+        if let Some(entry) = manifest.docs.get_mut(source)
+            && entry.modified.is_none()
+            && entry.content_hash == content_hash
+        {
+            entry.modified = modified;
+        }
         let existing = manifest.docs.get(source);
         if !force && let Some(e) = existing.filter(|e| e.fingerprint == fingerprint) {
             if normalized(&e.acl_groups) == normalized(&acl_groups) {
@@ -225,6 +239,11 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             warn!(%source, rewritten, expected, "keyword index out of step; re-indexing document");
         }
         let was_indexed = existing.is_some();
+        // A re-index of the same content (new settings or model) keeps the recorded time.
+        let modified = existing
+            .filter(|e| e.content_hash == content_hash)
+            .and_then(|e| e.modified)
+            .or(modified);
 
         let doc = match parsed {
             Some(doc) => doc,
@@ -260,6 +279,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                 doc_id,
                 fingerprint,
                 content_hash,
+                modified,
                 chunks: chunks.len() as u32,
                 acl_groups,
             },
@@ -463,6 +483,8 @@ mod tests {
                     section: None,
                     page: None,
                     page_end: None,
+                    version: None,
+                    modified: None,
                     text: c.text.clone(),
                     score: 1.0,
                 })
@@ -703,6 +725,48 @@ mod tests {
             let gained = visible(&f, &["hr"], mode).await;
             assert!(!gained.is_empty(), "{mode:?} does not show the new group");
         }
+    }
+
+    #[tokio::test]
+    async fn results_are_stamped_only_with_the_time_of_the_version_they_came_from() {
+        let f = Fixture::new();
+        f.write(
+            "a.md",
+            "# A
+
+alpha beta gamma",
+        );
+        f.run(&opts()).await;
+        let manifest_path = Manifest::path_in(f.data.path());
+        let entry = Manifest::load(&manifest_path).unwrap().docs["a.md"].clone();
+        assert!(entry.modified.is_some());
+
+        let hit = visible(&f, &["public"], Mode::Bm25).await.remove(0);
+        assert_eq!(hit.version.as_deref(), Some(entry.content_hash.as_str()));
+        let freshness = crate::Freshness::new(manifest_path.clone());
+        let mut hits = vec![hit.clone()];
+        freshness.stamp(&mut hits);
+        assert_eq!(
+            hits[0].modified,
+            entry.modified.map(rag_core::time::rfc3339)
+        );
+        assert_eq!(hits[0].citation().modified, hits[0].modified);
+
+        // A hit from another version of the document gets no time.
+        let mut stale = vec![Hit {
+            version: Some("0".repeat(64)),
+            ..hit
+        }];
+        freshness.stamp(&mut stale);
+        assert_eq!(stale[0].modified, None);
+
+        // A manifest from before times were recorded is filled in without re-indexing.
+        let mut old = Manifest::load(&manifest_path).unwrap();
+        old.docs.get_mut("a.md").unwrap().modified = None;
+        old.save(&manifest_path).unwrap();
+        assert!(f.run(&opts()).await.is_noop());
+        let filled = Manifest::load(&manifest_path).unwrap();
+        assert_eq!(filled.docs["a.md"].modified, entry.modified);
     }
 
     #[tokio::test]
