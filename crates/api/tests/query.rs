@@ -140,6 +140,30 @@ fn event_names(text: &str) -> Vec<&str> {
 }
 
 #[tokio::test]
+async fn group_changes_and_removal_apply_to_the_next_request_without_a_restart() {
+    let llm = spawn(sse_llm(&["Noted [1]."])).await;
+    let api = api_over(&llm).await;
+    let answer = || async {
+        let resp = ask(&api, &api.hr_key, "what does the CEO earn").await;
+        (resp.status().as_u16(), resp.text().await.unwrap())
+    };
+    let (status, text) = answer().await;
+    assert!(status == 200 && text.contains("salaries.md"), "{text}");
+
+    let path = key_dir();
+    assert!(rag_api::auth::set_groups(&path, "hana", &["public".into()]).unwrap());
+    let (status, text) = answer().await;
+    assert_eq!(status, 200);
+    assert!(
+        !text.contains("salaries.md"),
+        "removed group still read: {text}"
+    );
+
+    assert!(rag_api::auth::remove_key(&path, "hana").unwrap());
+    assert_eq!(answer().await.0, 401);
+}
+
+#[tokio::test]
 async fn streams_a_cited_answer_over_sse() {
     let llm = spawn(sse_llm(&["Refunds take 14 days ", "[1]."])).await;
     let api = api_over(&llm).await;

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A running server follows the API key file: added, changed and removed keys apply to the next
+  request. New `keys groups` command. An invalid key file rejects every request.
+- CI: fmt, clippy, tests, cargo-deny, and the golden set with a leak and score gate.
+- Minimum Rust version is 1.92 (the previous 1.91 was wrong); `serde_json` updated for
+  RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 - PDF ingestion: heading paths from bookmarks (else `page N`), page numbers on chunks and
   citations, `.acl` files for access groups (no groups means visible to nobody), and a skipped list
   for scanned, encrypted and broken files. Measured on generated PDFs only; see

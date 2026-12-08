@@ -60,6 +60,10 @@ sees nothing.
 - Callers authenticate with `Authorization: Bearer <api key>`. A key maps to a user id and
   groups stored server-side (only a hash of the key is on disk), so a request cannot choose its
   own groups. Create keys with `rag-rs keys add <id> --group <group>`; the key is printed once.
+- A running server reads the key file on every request, so `keys add`, `keys groups <id> --group
+  <group>` and `keys remove <id>` apply to the next request with no restart. An answer already
+  streaming finishes with the groups it started with. If the file becomes unreadable or invalid,
+  every request is rejected until it is fixed.
 - Each key has a token-bucket rate limit (429 with `Retry-After`), the body is capped at 16 KiB,
   questions at 2,000 characters, and queries in flight at a configurable maximum (503).
 - `GET /metrics` (Prometheus text) exists only when `RAGRS_METRICS_TOKEN` is set, and needs that

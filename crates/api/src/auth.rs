@@ -7,7 +7,8 @@
 use blake3::Hash;
 use rag_core::Principal;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 const KEY_PREFIX: &str = "rrk_";
 
@@ -37,8 +38,20 @@ struct FileFormat {
 }
 
 /// The set of valid keys. Lookup compares digests in constant time.
+///
+/// A store loaded from a file follows that file: it is read again on every lookup, so a key that
+/// is removed or loses a group stops working on the next request, with no restart. A file that
+/// has become unreadable or invalid grants nothing until it is fixed.
 #[derive(Debug, Default)]
 pub struct KeyStore {
+    path: PathBuf,
+    current: Mutex<Snapshot>,
+}
+
+#[derive(Debug, Default)]
+struct Snapshot {
+    /// Digest of the file contents the keys came from.
+    seen: Option<Hash>,
     keys: Vec<(Hash, Principal)>,
 }
 
@@ -46,39 +59,97 @@ fn digest(key: &str) -> Hash {
     blake3::hash(key.as_bytes())
 }
 
-impl KeyStore {
-    pub fn is_empty(&self) -> bool {
-        self.keys.is_empty()
-    }
-
-    pub fn len(&self) -> usize {
-        self.keys.len()
-    }
-
-    /// Loads the key file. A missing file is an empty store.
-    pub fn load(path: &Path) -> Result<Self, AuthError> {
-        let file = read(path)?;
-        let mut keys = Vec::new();
-        for r in file.keys {
+fn parse(bytes: Option<&[u8]>) -> Result<Vec<(Hash, Principal)>, AuthError> {
+    let Some(bytes) = bytes else {
+        return Ok(Vec::new());
+    };
+    let file: FileFormat = serde_json::from_slice(bytes)?;
+    file.keys
+        .into_iter()
+        .map(|r| {
             let hash = Hash::from_hex(&r.hash)
                 .map_err(|_| AuthError::Invalid(format!("key `{}` has a malformed hash", r.id)))?;
-            keys.push((
+            Ok((
                 hash,
                 Principal {
                     id: r.id,
                     groups: r.groups,
                 },
-            ));
+            ))
+        })
+        .collect()
+}
+
+/// The file's contents, or `None` if there is no file.
+fn contents(path: &Path) -> Result<Option<Vec<u8>>, AuthError> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+impl KeyStore {
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn len(&self) -> usize {
+        self.snapshot().keys.len()
+    }
+
+    /// Loads the key file. A missing file is an empty store.
+    pub fn load(path: &Path) -> Result<Self, AuthError> {
+        let bytes = contents(path)?;
+        let current = Snapshot {
+            seen: bytes.as_deref().map(blake3::hash),
+            keys: parse(bytes.as_deref())?,
+        };
+        Ok(Self {
+            path: path.to_owned(),
+            current: Mutex::new(current),
+        })
+    }
+
+    fn snapshot(&self) -> std::sync::MutexGuard<'_, Snapshot> {
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Brings the keys up to date with the file.
+    fn refresh(&self, current: &mut Snapshot) {
+        let bytes = match contents(&self.path) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                tracing::error!(error = %e, "key file unreadable; no key is accepted");
+                *current = Snapshot::default();
+                return;
+            }
+        };
+        let seen = bytes.as_deref().map(blake3::hash);
+        if seen == current.seen {
+            return;
         }
-        Ok(Self { keys })
+        current.seen = seen;
+        match parse(bytes.as_deref()) {
+            Ok(keys) => {
+                tracing::info!(keys = keys.len(), "key file reloaded");
+                current.keys = keys;
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "key file invalid; no key is accepted");
+                current.keys.clear();
+            }
+        }
     }
 
     /// The caller a key belongs to, if the key is valid. Every stored digest is compared so
     /// the time taken does not depend on which key matched.
     pub fn authenticate(&self, key: &str) -> Option<Principal> {
         let probe = digest(key);
+        let mut current = self.snapshot();
+        self.refresh(&mut current);
         let mut found = None;
-        for (hash, principal) in &self.keys {
+        for (hash, principal) in &current.keys {
             if *hash == probe {
                 found = Some(principal.clone());
             }
@@ -88,10 +159,9 @@ impl KeyStore {
 }
 
 fn read(path: &Path) -> Result<FileFormat, AuthError> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(FileFormat::default()),
-        Err(e) => Err(e.into()),
+    match contents(path)? {
+        Some(bytes) => Ok(serde_json::from_slice(&bytes)?),
+        None => Ok(FileFormat::default()),
     }
 }
 
@@ -120,6 +190,23 @@ pub fn add_key(path: &Path, id: &str, groups: &[String]) -> Result<String, AuthE
     });
     write(path, &file)?;
     Ok(key)
+}
+
+/// Replaces the groups of an existing key; the key itself stays the same. Returns whether a key
+/// with this id existed.
+pub fn set_groups(path: &Path, id: &str, groups: &[String]) -> Result<bool, AuthError> {
+    if groups.is_empty() || groups.iter().any(|g| g.trim().is_empty()) {
+        return Err(AuthError::Invalid(
+            "at least one non-empty group is required".into(),
+        ));
+    }
+    let mut file = read(path)?;
+    let Some(record) = file.keys.iter_mut().find(|r| r.id == id) else {
+        return Ok(false);
+    };
+    record.groups = groups.to_vec();
+    write(path, &file)?;
+    Ok(true)
 }
 
 /// Removes the key with this id. Returns whether one existed.
@@ -187,6 +274,29 @@ mod tests {
         assert!(remove_key(&path, "alice").unwrap());
         assert!(!remove_key(&path, "alice").unwrap());
         assert!(KeyStore::load(&path).unwrap().authenticate(&key).is_none());
+    }
+
+    #[test]
+    fn a_loaded_store_follows_the_file() {
+        let path = temp_path("live");
+        let key = add_key(&path, "alice", &["public".into(), "eng".into()]).unwrap();
+        let store = KeyStore::load(&path).unwrap();
+        let groups = || store.authenticate(&key).map(|p| p.groups);
+        assert_eq!(groups().unwrap(), vec!["public", "eng"]);
+
+        assert!(set_groups(&path, "alice", &["public".into()]).unwrap());
+        assert_eq!(groups().unwrap(), vec!["public"]);
+
+        // A broken file grants nothing, and fixing it restores access.
+        let good = std::fs::read(&path).unwrap();
+        std::fs::write(&path, b"{ not json").unwrap();
+        assert!(groups().is_none());
+        std::fs::write(&path, &good).unwrap();
+        assert_eq!(groups().unwrap(), vec!["public"]);
+
+        std::fs::remove_file(&path).unwrap();
+        assert!(groups().is_none());
+        assert!(!set_groups(&path, "alice", &["x".into()]).unwrap());
     }
 
     #[test]

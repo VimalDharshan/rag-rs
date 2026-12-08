@@ -139,6 +139,13 @@ enum KeyAction {
         #[arg(long = "group", required = true)]
         groups: Vec<String>,
     },
+    /// Replace the groups of an existing key. A running server applies it on the next request.
+    Groups {
+        id: String,
+        /// Groups the key may read from now on. Repeatable.
+        #[arg(long = "group", required = true)]
+        groups: Vec<String>,
+    },
     /// List key ids and groups.
     List,
     /// Delete a key by id.
@@ -524,6 +531,13 @@ fn keys(settings: &Settings, action: KeyAction) -> Result<()> {
             let key = rag_api::auth::add_key(path, &id, &groups)?;
             println!("{key}");
             eprintln!("key for `{id}` created; store it now, it cannot be shown again");
+        }
+        KeyAction::Groups { id, groups } => {
+            if rag_api::auth::set_groups(path, &id, &groups)? {
+                println!("{id}	{}", groups.join(","));
+            } else {
+                bail!("no key with id `{id}`");
+            }
         }
         KeyAction::List => {
             for (id, groups) in rag_api::auth::list_keys(path)? {
