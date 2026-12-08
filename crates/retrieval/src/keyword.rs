@@ -307,6 +307,15 @@ mod tests {
                 .is_empty(),
             "the old groups no longer match"
         );
+        let ids = [ChunkId::new(a, 0), ChunkId::new(b, 0), ChunkId::new(c, 0)];
+        let sources = |groups: &str| s.fetch(&ids, &[groups.into()]).unwrap();
+        assert_eq!(sources("hr")[0].chunk_id, ids[0]);
+        assert_eq!(
+            sources("public")[0].chunk_id,
+            ids[1],
+            "fetch applies the ACL"
+        );
+        assert!(s.fetch(&ids, &[]).unwrap().is_empty());
         // The other document keeps its groups.
         assert_eq!(s.search("three", &["public".into()], 10).unwrap().len(), 1);
     }

@@ -37,6 +37,10 @@ pub trait GraphSearch: Send + Sync {
 /// BM25 keyword search with the same ACL semantics as [`VectorSearch`].
 pub trait KeywordSearch: Send + Sync {
     fn search(&self, query: &str, groups: &[String], limit: usize) -> Result<Vec<Hit>, StoreError>;
+
+    /// The indexed chunks among `ids` that the groups may read, in any order. Used to check
+    /// results from a store that can fall behind ingestion.
+    fn fetch(&self, ids: &[ChunkId], groups: &[String]) -> Result<Vec<Hit>, StoreError>;
 }
 
 fn qerr(e: impl std::fmt::Display) -> StoreError {
@@ -151,6 +155,48 @@ fn sanitize(query: &str) -> String {
         .collect()
 }
 
+impl TantivySearcher {
+    fn hit(
+        &self,
+        searcher: &tantivy::Searcher,
+        addr: tantivy::DocAddress,
+        score: f32,
+    ) -> Result<Hit, StoreError> {
+        let f = self.fields;
+        let doc: TantivyDocument = searcher.doc(addr).map_err(terr)?;
+        let get = |field| {
+            doc.get_first(field)
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+        };
+        let malformed = |name: &str| StoreError::Malformed(format!("doc lacks `{name}`"));
+        Ok(Hit {
+            chunk_id: get(f.chunk_id)
+                .and_then(|s| ChunkId::parse(&s))
+                .ok_or_else(|| malformed("chunk_id"))?,
+            doc_id: get(f.doc_id)
+                .and_then(|s| DocumentId::parse(&s))
+                .ok_or_else(|| malformed("doc_id"))?,
+            source: get(f.source).ok_or_else(|| malformed("source"))?,
+            title: get(f.title),
+            section: get(f.section),
+            page: doc
+                .get_first(f.page)
+                .and_then(|v| v.as_u64())
+                .map(|p| p as u32),
+            page_end: doc
+                .get_all(f.page)
+                .filter_map(|v| v.as_u64())
+                .max()
+                .map(|p| p as u32),
+            version: get(f.content_hash),
+            modified: None,
+            text: get(f.text).ok_or_else(|| malformed("text"))?,
+            score,
+        })
+    }
+}
+
 impl KeywordSearch for TantivySearcher {
     fn search(&self, query: &str, groups: &[String], limit: usize) -> Result<Vec<Hit>, StoreError> {
         let cleaned = sanitize(query);
@@ -173,40 +219,33 @@ impl KeywordSearch for TantivySearcher {
             )
             .map_err(terr)?;
         top.into_iter()
-            .map(|(score, addr)| {
-                let doc: TantivyDocument = searcher.doc(addr).map_err(terr)?;
-                let get = |field| {
-                    doc.get_first(field)
-                        .and_then(|v| v.as_str())
-                        .map(str::to_owned)
-                };
-                let malformed = |name: &str| StoreError::Malformed(format!("doc lacks `{name}`"));
-                Ok(Hit {
-                    chunk_id: get(f.chunk_id)
-                        .and_then(|s| ChunkId::parse(&s))
-                        .ok_or_else(|| malformed("chunk_id"))?,
-                    doc_id: get(f.doc_id)
-                        .and_then(|s| DocumentId::parse(&s))
-                        .ok_or_else(|| malformed("doc_id"))?,
-                    source: get(f.source).ok_or_else(|| malformed("source"))?,
-                    title: get(f.title),
-                    section: get(f.section),
-                    page: doc
-                        .get_first(f.page)
-                        .and_then(|v| v.as_u64())
-                        .map(|p| p as u32),
-                    page_end: doc
-                        .get_all(f.page)
-                        .filter_map(|v| v.as_u64())
-                        .max()
-                        .map(|p| p as u32),
-                    version: get(f.content_hash),
-                    modified: None,
-                    text: get(f.text).ok_or_else(|| malformed("text"))?,
-                    score,
-                })
-            })
+            .map(|(score, addr)| self.hit(&searcher, addr, score))
             .collect()
+    }
+
+    fn fetch(&self, ids: &[ChunkId], groups: &[String]) -> Result<Vec<Hit>, StoreError> {
+        if groups.is_empty() {
+            return Ok(Vec::new());
+        }
+        let searcher = self.reader.searcher();
+        let mut hits = Vec::new();
+        for id in ids {
+            let term = Term::from_field_text(self.fields.chunk_id, &id.to_string());
+            let query = BooleanQuery::new(vec![
+                (
+                    Occur::Must,
+                    Box::new(TermQuery::new(term, IndexRecordOption::Basic)) as Box<dyn Query>,
+                ),
+                (Occur::Must, self.acl_query(groups)),
+            ]);
+            let found = searcher
+                .search(&query, &TopDocs::with_limit(1).order_by_score())
+                .map_err(terr)?;
+            for (score, addr) in found {
+                hits.push(self.hit(&searcher, addr, score)?);
+            }
+        }
+        Ok(hits)
     }
 }
 

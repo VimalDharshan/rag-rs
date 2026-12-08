@@ -4,6 +4,7 @@ use crate::search::{GraphSearch, KeywordSearch, VectorSearch};
 use rag_core::telemetry::timed;
 use rag_core::{Hit, Query};
 use rag_embed::{EmbedError, Embedder, Reranker};
+use std::collections::HashMap;
 use std::sync::Arc;
 use tracing::{debug, instrument};
 
@@ -149,7 +150,8 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         };
         let graph = if mode == Mode::HybridGraph {
             let g = self.graph.as_ref().ok_or(RetrievalError::NoGraph)?;
-            timed("graph_search", g.search(&query.text, groups, n)).await?
+            let found = timed("graph_search", g.search(&query.text, groups, n)).await?;
+            self.current(found, groups).await?
         } else {
             Vec::new()
         };
@@ -182,6 +184,32 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
         }
         hits.truncate(query.top_k);
         Ok(hits)
+    }
+
+    /// Replaces graph results with what the index holds now, dropping those that no longer
+    /// exist or that the groups may no longer read. The graph is built separately from
+    /// ingestion, so its own copy of a chunk's text and groups can be out of date.
+    async fn current(
+        &self,
+        found: Vec<Hit>,
+        groups: &[String],
+    ) -> Result<Vec<Hit>, RetrievalError> {
+        let keyword = Arc::clone(&self.keyword);
+        let ids: Vec<_> = found.iter().map(|h| h.chunk_id).collect();
+        let groups = groups.to_vec();
+        let indexed = tokio::task::spawn_blocking(move || keyword.fetch(&ids, &groups))
+            .await
+            .map_err(|e| RetrievalError::Join(e.to_string()))??;
+        let mut by_id: HashMap<_, _> = indexed.into_iter().map(|h| (h.chunk_id, h)).collect();
+        Ok(found
+            .into_iter()
+            .filter_map(|old| {
+                by_id.remove(&old.chunk_id).map(|new| Hit {
+                    score: old.score,
+                    ..new
+                })
+            })
+            .collect())
     }
 
     async fn rerank(&self, query: &str, mut fused: Vec<Hit>) -> Result<Vec<Hit>, RetrievalError> {
@@ -242,11 +270,20 @@ mod tests {
         }
     }
 
-    struct FakeKeyword(Vec<Hit>, Calls);
+    /// The second list is what `fetch` considers currently indexed and readable.
+    struct FakeKeyword(Vec<Hit>, Calls, Arc<Mutex<Vec<Hit>>>);
     impl KeywordSearch for FakeKeyword {
         fn search(&self, _: &str, groups: &[String], _: usize) -> Result<Vec<Hit>, StoreError> {
             self.1.lock().unwrap().push(groups.to_vec());
             Ok(self.0.clone())
+        }
+        fn fetch(&self, ids: &[ChunkId], _: &[String]) -> Result<Vec<Hit>, StoreError> {
+            let indexed = self.2.lock().unwrap();
+            Ok(indexed
+                .iter()
+                .filter(|h| ids.contains(&h.chunk_id))
+                .cloned()
+                .collect())
         }
     }
 
@@ -284,7 +321,7 @@ mod tests {
         let r = Retriever {
             embedder: Arc::new(HashEmbedder::new(8)),
             vector: FakeVector(dense, calls.clone()),
-            keyword: Arc::new(FakeKeyword(sparse, calls.clone())),
+            keyword: Arc::new(FakeKeyword(sparse, calls.clone(), Arc::default())),
             reranker: reranker.then(|| Arc::new(KeywordReranker) as Arc<dyn Reranker>),
             graph: None,
             config: RetrieverConfig::default(),
@@ -371,6 +408,7 @@ mod tests {
     async fn graph_mode_fuses_a_third_list_and_passes_groups() {
         let shared = hit("shared", "x");
         let (mut r, calls) = retriever(vec![hit("a", "a")], vec![hit("b", "b")], false);
+        *r.keyword.2.lock().unwrap() = vec![shared.clone(), hit("a", "a")];
         r.graph = Some(Arc::new(FakeGraph(
             vec![shared.clone(), hit("a", "a")],
             calls.clone(),
@@ -396,6 +434,26 @@ mod tests {
             r2.search(&query(1, &["g"]), Mode::HybridGraph).await,
             Err(RetrievalError::NoGraph)
         ));
+    }
+
+    #[tokio::test]
+    async fn stale_graph_results_are_dropped_or_replaced_by_the_indexed_text() {
+        let (mut r, calls) = retriever(vec![], vec![], false);
+        // The graph still has a chunk the caller lost access to, and old text of another.
+        r.graph = Some(Arc::new(FakeGraph(
+            vec![hit("revoked", "secret"), hit("edited", "old text")],
+            calls,
+        )));
+        *r.keyword.2.lock().unwrap() = vec![hit("edited", "new text")];
+        let out = r
+            .search(&query(5, &["g"]), Mode::HybridGraph)
+            .await
+            .unwrap();
+        let got: Vec<_> = out
+            .iter()
+            .map(|h| (h.source.as_str(), h.text.as_str()))
+            .collect();
+        assert_eq!(got, vec![("edited", "new text")]);
     }
 
     #[tokio::test]
