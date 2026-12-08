@@ -179,6 +179,7 @@ impl<V: VectorSearch, K: KeywordSearch + 'static> Retriever<V, K> {
             }
         };
 
+        debug!(mode = mode.name(), rerank, "route");
         if rerank {
             hits = timed("rerank", self.rerank(&query.text, hits)).await?;
         }

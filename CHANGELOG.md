@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `eval --rerank-top` sets how many candidates the reranker scores. Results for 5, 10 and 20, and
+  how often `hybrid+auto` reranks, are in `eval/rerank_candidates.md`. The default stays 20.
 - Embedding cache: a changed document is re-chunked, but only new chunk texts are embedded. The
   ingest summary reports vectors computed and reused.
 - `answers` runs each question several times (`--runs`, default 3) and reports stable and flaky

@@ -86,7 +86,8 @@ in the container.
   chunking, local ONNX
   embeddings, Qdrant plus tantivy, incremental by content hash.
 - **Retrieve**: `vector`, `bm25`, `hybrid`, `hybrid+rerank`, `hybrid+auto` (reranks only when vector and
-  BM25 disagree, [measured here](eval/reranker_routing.md)), and an optional `hybrid+graph`.
+  BM25 disagree, [measured here](eval/reranker_routing.md), with
+  [candidate set sizes](eval/rerank_candidates.md)), and an optional `hybrid+graph`.
   Groups go into the index query itself; a caller with no groups gets nothing.
 - **Answer**: any OpenAI-compatible API or Ollama behind one trait, with timeouts, retries and
   fallback. Retrieved text is escaped into `<source>` elements and treated as data; citations

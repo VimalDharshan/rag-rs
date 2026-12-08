@@ -124,6 +124,9 @@ enum Command {
         /// Exit with an error if hybrid MRR@10 is below this.
         #[arg(long)]
         min_mrr: Option<f64>,
+        /// How many fused candidates the reranker scores (default 20).
+        #[arg(long)]
+        rerank_top: Option<usize>,
     },
 }
 
@@ -236,7 +239,8 @@ async fn main() -> Result<()> {
             out,
             min_hit5,
             min_mrr,
-        } => eval(&settings, &golden, &out, min_hit5, min_mrr).await,
+            rerank_top,
+        } => eval(&settings, &golden, &out, min_hit5, min_mrr, rerank_top).await,
     }
 }
 
@@ -764,13 +768,17 @@ async fn eval(
     out: &Path,
     min_hit5: Option<f64>,
     min_mrr: Option<f64>,
+    rerank_top: Option<usize>,
 ) -> Result<()> {
     let questions = golden::load(golden_path)?;
     if questions.is_empty() {
         bail!("{} contains no questions", golden_path.display());
     }
     // Eval runs every mode, so it needs the reranker.
-    let (retriever, reranker_id) = build_retriever(settings, true).await?;
+    let (mut retriever, reranker_id) = build_retriever(settings, true).await?;
+    if let Some(n) = rerank_top {
+        retriever.config.rerank_top = n;
+    }
     let mut runs = Vec::new();
     for mode in Mode::ALL {
         if mode == Mode::HybridGraph && retriever.graph.is_none() {

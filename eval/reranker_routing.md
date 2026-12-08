@@ -17,6 +17,9 @@ Measured on 2026-12-08 (machine and models as in `report.md`). Leaks were 0 in e
 
 It reranked 16 of the 57 ordinary and 8 of the 20 two-document questions.
 
+Latency percentiles and smaller candidate sets are measured in
+[rerank_candidates.md](rerank_candidates.md).
+
 ## Reading
 
 `hybrid+auto` was no worse than plain hybrid on either set and found both documents for three more
