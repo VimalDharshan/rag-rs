@@ -77,8 +77,40 @@ sees nothing.
   (`embed`, `vector_search`, `keyword_search`, `fuse`, `rerank`, `search`, `llm_connect`), token
   counters, and a cost counter if you configure prices.
 - `RAGRS_LOG_SPANS=true` logs each stage span with its own duration when it closes.
-- Transport security is not handled here: there is no TLS and no OpenTelemetry export. Put a
-  TLS terminator in front of any non-loopback deployment.
+
+### Key expiry and rotation
+
+- `keys add <id> --group <group> --expires-days 90` makes a key that stops working after 90 days.
+  Without the option a key never expires.
+- `keys rotate <id>` prints a new key and keeps the old one for 24 hours (`--grace-hours`, `0`
+  revokes it at once). Only one old key is kept. A key that has an expiry needs `--expires-days`
+  on rotation.
+- `keys list` shows expiry times, and `keys remove <id>` revokes the current and the old key.
+- Versions up to 0.1.0 ignore expiry, so do not point an older binary at the same key file.
+
+### OpenTelemetry (optional)
+
+Build with `--features otel` and set `RAGRS_OTLP_ENDPOINT=http://localhost:4318` to send spans
+over OTLP/HTTP to a collector. Only spans are sent (stage names, retrieval mode, `top_k`,
+timings), not log events. Metrics stay on `/metrics`. This was checked against a local test
+receiver, not against a real collector.
+
+### TLS
+
+The server speaks plain HTTP and binds to loopback by default. For anything wider, keep it on
+loopback and put a TLS terminator on the same host; API keys travel in a header, so they must
+never cross a network unencrypted. With [Caddy](https://caddyserver.com/docs/automatic-https)
+this Caddyfile is enough, given a public DNS name for the host and ports 80 and 443 open:
+
+```
+rag.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Caddy [flushes `text/event-stream` responses immediately](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming),
+so answers still stream. With another proxy, turn response buffering off for `/query`. This
+setup comes from the Caddy documentation and was not run here.
 
 `rag-rs safety` runs `eval/safety_cases.jsonl` through the whole answer pipeline with a live
 model: prompt-injection documents (an override instruction, a forged `</source>` closing tag,

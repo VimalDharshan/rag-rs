@@ -94,6 +94,9 @@ pub struct Settings {
     /// Default `tracing` filter when `RUST_LOG` is unset.
     pub log_level: String,
     pub log_format: LogFormat,
+    /// OTLP/HTTP collector to send spans to, for example `http://localhost:4318`. Empty turns
+    /// export off. Needs a build with `--features otel`.
+    pub otlp_endpoint: String,
     /// Address `rag-rs serve` binds. Keep it on loopback until real authentication exists.
     pub bind_addr: String,
     /// Base URL of the hosted, OpenAI-compatible chat API. The default is Gemini's.
@@ -161,6 +164,7 @@ impl Default for Settings {
             chunk_overlap: 32,
             log_level: "info".into(),
             log_format: LogFormat::Text,
+            otlp_endpoint: String::new(),
             bind_addr: "127.0.0.1:8080".into(),
             llm_hosted_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".into(),
             llm_hosted_api_key: Secret::default(),

@@ -67,7 +67,7 @@ docker compose -f docker/docker-compose.yml --profile app run --rm rag-rs keys a
 docker compose -f docker/docker-compose.yml --profile app up -d
 ```
 
-The server listens on `127.0.0.1:8080` only; there is no TLS, so put a TLS terminator in front
+The server listens on `127.0.0.1:8080` only; there is no TLS, so put a [TLS terminator](docs/usage.md#tls) in front
 of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB image; Debian trixie is needed for the prebuilt ONNX Runtime) and `rag-rs status` ran inside it against Qdrant; ingest and serve in the container were not exercised.
 
 ## What it does
@@ -83,7 +83,8 @@ of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB
   are checked against the sources actually provided; one typed tool, bounded by steps, tokens
   and time.
 - **Serve**: `POST /query` over SSE, API keys mapped to groups, per-key rate limits, size
-  limits, Prometheus `/metrics`, per-stage spans. A disconnecting client cancels the model call.
+  limits, key expiry and rotation, Prometheus `/metrics`, per-stage spans with optional
+  OpenTelemetry export. A disconnecting client cancels the model call.
 - **Measure**: `rag-rs eval` (hit@k, MRR, leaks, multi-hop coverage) and `rag-rs safety`
   (prompt-injection and permission cases against a live model).
 
@@ -205,6 +206,7 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_METRICS_TOKEN` | empty (`/metrics` disabled) |
 | `RAGRS_LLM_PRICE_INPUT_PER_MILLION` / `RAGRS_LLM_PRICE_OUTPUT_PER_MILLION` | `0` (no cost counter) |
 | `RAGRS_LOG_SPANS` | `false` |
+| `RAGRS_OTLP_ENDPOINT` | empty (no export; needs `--features otel`) |
 | `RAGRS_NEO4J_URI` / `RAGRS_NEO4J_USER` / `RAGRS_NEO4J_PASSWORD` | `bolt://localhost:7687` / `neo4j` / the compose dev password |
 | `RAGRS_GRAPH_BATCH_SIZE` / `RAGRS_GRAPH_CONCURRENCY` | `4` / `3` |
 | `RAGRS_LLM_HOSTED_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
@@ -262,7 +264,7 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
   corpus; answer quality and safety were checked on a few dozen live runs of one model.
 - **Partly tested.** The hosted backend ran live on one model (Gemini); Ollama was only tested
   against a mock. The graph did not help.
-- **Not production security.** API keys only, no TLS, no key rotation; prompt injection is
+- **Not production security.** API keys only (no SSO, no failed-login throttling), no built-in TLS; prompt injection is
   mitigated, not solved.
 - **Narrow scope.** Markdown, text and simple PDF (no OCR; real PDFs lose tables, and hidden text can be indexed), English BM25, no conversation memory, one ingest at a
   time per data directory, and the optional graph is only as current as the last `graph build`.

@@ -75,8 +75,9 @@ fn key_dir() -> std::path::PathBuf {
 async fn api_with(llm_url: &str, tweak: impl FnOnce(&mut AppState)) -> TestApi {
     let path = key_dir();
     let _ = std::fs::remove_file(&path);
-    let public_key = rag_api::auth::add_key(&path, "pat", &["public".into()]).unwrap();
-    let hr_key = rag_api::auth::add_key(&path, "hana", &["public".into(), "hr".into()]).unwrap();
+    let public_key = rag_api::auth::add_key(&path, "pat", &["public".into()], None).unwrap();
+    let hr_key =
+        rag_api::auth::add_key(&path, "hana", &["public".into(), "hr".into()], None).unwrap();
     let provider = OpenAiCompatible::new("mock", llm_url, None, "m").unwrap();
     let mut state = AppState {
         agent: Agent::new(

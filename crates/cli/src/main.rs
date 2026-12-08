@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rag_agent::{Agent, AgentConfig, RetrieverSearch, Search, SearchError};
 use rag_api::{AppState, router};
+use rag_core::time::rfc3339;
 use rag_core::{Settings, telemetry};
 use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
 use rag_eval::report::format_utc;
@@ -18,6 +19,7 @@ use rag_retrieval::{
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(Parser)]
 #[command(name = "rag-rs", version, about = "Permissions-aware RAG in Rust")]
@@ -152,6 +154,19 @@ enum KeyAction {
         /// Groups the key may read. Repeatable.
         #[arg(long = "group", required = true)]
         groups: Vec<String>,
+        /// Days until the key stops working. Without it the key does not expire.
+        #[arg(long)]
+        expires_days: Option<u64>,
+    },
+    /// Replace the key of a user; the old one can stay valid while clients switch over.
+    Rotate {
+        id: String,
+        /// Hours the old key keeps working. 0 revokes it at once.
+        #[arg(long, default_value_t = 24)]
+        grace_hours: u64,
+        /// Expiry of the new key in days. Required if the old key had one.
+        #[arg(long)]
+        expires_days: Option<u64>,
     },
     /// Replace the groups of an existing key. A running server applies it on the next request.
     Groups {
@@ -160,7 +175,7 @@ enum KeyAction {
         #[arg(long = "group", required = true)]
         groups: Vec<String>,
     },
-    /// List key ids and groups.
+    /// List key ids, groups and expiry.
     List,
     /// Delete a key by id.
     Remove { id: String },
@@ -169,7 +184,7 @@ enum KeyAction {
 #[tokio::main]
 async fn main() -> Result<()> {
     let settings = Settings::load().context("loading configuration")?;
-    telemetry::init_tracing(&settings).context("initialising tracing")?;
+    let _tracing = telemetry::init_tracing(&settings).context("initialising tracing")?;
     match Cli::parse().command {
         Command::Ingest {
             path,
@@ -612,11 +627,19 @@ async fn safety_cmd(
     Ok(())
 }
 
+fn days(n: u64) -> Duration {
+    Duration::from_secs(n.saturating_mul(86_400))
+}
+
 fn keys(settings: &Settings, action: KeyAction) -> Result<()> {
     let path = &settings.api_keys_file;
     match action {
-        KeyAction::Add { id, groups } => {
-            let key = rag_api::auth::add_key(path, &id, &groups)?;
+        KeyAction::Add {
+            id,
+            groups,
+            expires_days,
+        } => {
+            let key = rag_api::auth::add_key(path, &id, &groups, expires_days.map(days))?;
             println!("{key}");
             eprintln!("key for `{id}` created; store it now, it cannot be shown again");
         }
@@ -627,9 +650,31 @@ fn keys(settings: &Settings, action: KeyAction) -> Result<()> {
                 bail!("no key with id `{id}`");
             }
         }
+        KeyAction::Rotate {
+            id,
+            grace_hours,
+            expires_days,
+        } => {
+            let grace = Duration::from_secs(grace_hours.saturating_mul(3600));
+            let Some(key) = rag_api::auth::rotate_key(path, &id, grace, expires_days.map(days))?
+            else {
+                bail!("no key with id `{id}`");
+            };
+            println!("{key}");
+            eprintln!(
+                "new key for `{id}`; the old one works for {grace_hours} more hour(s) at most"
+            );
+        }
         KeyAction::List => {
-            for (id, groups) in rag_api::auth::list_keys(path)? {
-                println!("{id}	{}", groups.join(","));
+            for key in rag_api::auth::list_keys(path)? {
+                let mut line = format!("{}\t{}", key.id, key.groups.join(","));
+                if let Some(at) = key.expires {
+                    line += &format!("\texpires {}", rfc3339(at));
+                }
+                if let Some(at) = key.previous_until {
+                    line += &format!("\told key until {}", rfc3339(at));
+                }
+                println!("{line}");
             }
         }
         KeyAction::Remove { id } => {

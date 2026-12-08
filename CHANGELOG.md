@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- API keys can expire (`keys add --expires-days`) and be rotated with a grace period
+  (`keys rotate`).
+- Optional OpenTelemetry span export (`--features otel`, `RAGRS_OTLP_ENDPOINT`).
+- TLS terminator deployment note.
 - Security: `hybrid+graph` could return a chunk whose access had been removed by `ingest` since
   the last `graph build`. Graph results are now checked against the current index.
 - A lock allows one `ingest` per data directory (also protects against `--reset` mid-run).

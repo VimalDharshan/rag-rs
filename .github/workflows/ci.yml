@@ -32,7 +32,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo clippy -p rag-rs --features graph --all-targets --locked -- -D warnings
+      - run: cargo clippy -p rag-rs --features graph,otel --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
   msrv:
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.92
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p rag-rs --features graph --locked
+      - run: cargo check -p rag-rs --features graph,otel --locked
 
   deny:
     name: advisories and licences

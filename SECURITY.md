@@ -19,8 +19,8 @@ what you expected and what happened. Reports are handled on a best-effort basis.
 
 - PDF parsing runs in the ingest process. Parser panics are caught, but a hostile file could still
   exhaust memory or the stack; ingest only PDFs from sources you trust.
-- No TLS: run behind a TLS terminator for anything beyond loopback.
-- API keys only; no expiry, rotation workflow or failed-login throttling.
+- No TLS: run behind a [TLS terminator](docs/usage.md#tls) for anything beyond loopback.
+- API keys only; expiry and rotation are manual, and failed logins are not throttled.
 - Prompt injection is mitigated (escaped sources, data-only instructions, validated citations)
   but not eliminated; the safety cases in `eval/` are a small sample.
 - The compose file uses fixed development password for Neo4j. Change it and do not publish

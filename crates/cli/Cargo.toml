@@ -33,6 +33,7 @@ axum.workspace = true
 metrics-exporter-prometheus.workspace = true
 
 [features]
+otel = ["rag-core/otel"]
 # Knowledge-graph retrieval (needs Neo4j). Off by default.
 graph = ["dep:rag-graph"]
 
