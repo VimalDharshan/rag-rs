@@ -76,3 +76,13 @@ fn scanned_encrypted_and_truncated_files_are_skipped_not_panics() {
     let r = load(Path::new("x.pdf"), SourceKind::Pdf, b"%PDF-1.4 garbage");
     assert!(matches!(r, Err(IngestError::Pdf { .. })));
 }
+
+/// A real US government form (public domain), as published by the IRS.
+#[test]
+fn a_real_form_without_an_outline_is_read_with_page_numbers() {
+    let text = extract(&fixture("irs-fw9.pdf")).unwrap();
+    assert_eq!(text.pages.len(), 6);
+    assert!(text.headings.is_empty());
+    assert!(text.body.contains("Request for Taxpayer"));
+    assert!(text.body.contains("backup withholding"));
+}

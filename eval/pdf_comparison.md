@@ -6,7 +6,7 @@ a running header and a page number. Each variant went into its own Qdrant collec
 index and ran the same 60 golden questions (document names changed from `.md` to `.pdf`).
 
 **These are generated, single-column, clean PDFs. They show what is lost when structure is read
-back from a well-behaved PDF. They do not show how real-world PDFs behave.**
+back from a well-behaved PDF. Real PDFs do worse; see [Real PDFs](#real-pdfs).**
 
 ## Retrieval
 
@@ -73,8 +73,39 @@ Known problems:
 - **Hyphenation:** a word split at a line end is rejoined, so a real compound broken at its hyphen
   loses the hyphen.
 - **Columns and tables** are not reconstructed; text comes in the order the file draws it.
-- **Real public-domain PDFs have not been tested yet.** Reading order, headers and outlines in
-  real documents are unverified.
+
+## Real PDFs
+
+Four US government PDFs, downloaded on 2026-12-08 and read by hand in samples. No questions were
+asked of them, so this says nothing about retrieval quality. None crashed or was skipped.
+
+| File | Pages | Outline entries used | What goes wrong |
+|---|---|---|---|
+| [NIST SP 800-63B](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-63b.pdf) | 80 | 120 | Sideways margin notice comes out a few letters per line |
+| [IRS Publication 501](https://www.irs.gov/pub/irs-pdf/p501.pdf) | 31 | 66 | Printer's footer, outside the visible page, stays on all 31 pages |
+| [IRS Form W-9](https://www.irs.gov/pub/irs-pdf/fw9.pdf) | 6 | 0 | Sideways labels come out one letter per line |
+| [US Constitution, H. Doc. 110-50](https://www.govinfo.gov/content/pkg/CDOC-110hdoc50/pdf/CDOC-110hdoc50.pdf) | 85 | 0 | Printer's stamps and footnotes mixed into the text |
+
+- **Rotated text is the worst problem.** Lines of three bytes or fewer are 62% of all lines in the
+  NIST file (about 4% of its characters) and 35% in the Constitution (1%). This noise is indexed.
+- **Text that a viewer does not show is indexed.** Publication 501 draws a proofing slug outside
+  the page. The same would apply to deliberately hidden text.
+- **Header and footer removal is weak.** It looks only at the first and last two lines in drawing
+  order. The off-page text pushes the Publication 501 footer out of that range. The Constitution's
+  `VerDate` printer stamp is drawn mid-stream and stays on 83 of 85 pages, and its running header
+  stays on 10 pages.
+- **Footnotes** in the Constitution come out above the body text of their page, which can split a
+  sentence that runs across pages.
+- **Words hyphenated across a page break** are not rejoined; rejoining works within a page.
+- **Outline placement is less exact than on generated PDFs.** The heading's position matched its
+  title text for 90 of 120 NIST entries and 62 of 66 in Publication 501. Some NIST sections start
+  too early, so their chunks can carry the wrong heading.
+- **Tables** lose their columns: in Publication 501's filing table, a row such as "65 or older"
+  no longer says which filing status it belongs to.
+- **Columns:** the two-column pages sampled in Publication 501 and Form W-9 read in order.
+- Files with no outline fall back to `page N` sections.
+
+Only Form W-9 (141 KB) is kept in the repository as a fixture; the others are linked above.
 
 ## Limits
 
