@@ -1,14 +1,10 @@
 name: Retrieval eval
 
+# Not run on pull requests: a run took 22 minutes on a GitHub runner, mostly embedding on CPU.
+# Start it by hand on a branch (workflow_dispatch) for changes that affect retrieval.
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
-      - "crates/**"
-      - "eval/**"
-      - "Cargo.lock"
-      - ".github/workflows/eval.yml"
   schedule:
     # Weekly, so a change outside this repository (a model, an image) is noticed.
     - cron: "17 4 * * 1"

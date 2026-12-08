@@ -88,8 +88,8 @@ of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB
 
 ## Evaluation results
 
-CI re-runs the golden set on every push to main, on pull requests that touch code or the eval, and
-weekly. It fails on any permission leak, or if hybrid Hit@5 drops below 0.93 or MRR@10 below 0.89
+CI re-runs the golden set on every push to main and weekly, not on pull requests (a run took 22
+minutes on a GitHub runner). It fails on any permission leak, or if hybrid Hit@5 drops below 0.93 or MRR@10 below 0.89
 (measured: 0.965 and 0.922). The same gate runs locally:
 
 ```powershell
