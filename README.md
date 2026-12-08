@@ -1,5 +1,7 @@
 # rag-rs
 
+[![CI](https://github.com/VimalDharshan/rag-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/VimalDharshan/rag-rs/actions/workflows/ci.yml)
+
 A document question-answering service in Rust that answers with citations, never shows a user
 a chunk they are not allowed to read, and ships with the evaluation that tells you whether each
 retrieval step is worth its cost. It does hybrid retrieval (vector plus BM25, fused with RRF,
