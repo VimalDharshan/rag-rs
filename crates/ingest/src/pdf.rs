@@ -288,8 +288,10 @@ fn text_string(object: &Object) -> Option<String> {
     Some(match bytes.as_slice() {
         [0xfe, 0xff, rest @ ..] => {
             let units: Vec<u16> = rest
-                .chunks_exact(2)
-                .map(|p| u16::from_be_bytes([p[0], p[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| u16::from_be_bytes(*p))
                 .collect();
             String::from_utf16_lossy(&units)
         }
@@ -410,7 +412,7 @@ fn lookup_name(doc: &Document, node: &Dictionary, name: &[u8], depth: usize) -> 
     if let Ok(names) = node.get(b"Names")
         && let Ok(pairs) = resolve(doc, names).as_array()
     {
-        for pair in pairs.chunks_exact(2) {
+        for pair in pairs.as_chunks::<2>().0 {
             if matches!(resolve(doc, &pair[0]), Object::String(k, _) if k == name) {
                 return Some(pair[1].clone());
             }
