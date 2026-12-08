@@ -18,6 +18,8 @@ The commands and the HTTP API in full. The README has the short version.
 - Skips unchanged documents by content hash. A document is re-indexed when its bytes, chunk
   settings or embedding model change. If only its ACL groups change, they are updated in place
   with no chunking or embedding; the summary line counts these as "acl-only updates".
+- Re-indexing reuses the vector of any chunk text already embedded with the same model
+  (`data/embeddings.json`); see [ADR 0002](adr/0002-ingest-manifest.md#embedding-cache).
 - `--prune` removes documents whose files disappeared, `--force` re-indexes everything,
   `--reset` wipes both indexes first.
 

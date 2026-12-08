@@ -31,6 +31,14 @@ a document's ACL groups change, ingest rewrites the groups in place (a Qdrant pa
 tantivy rewrite from the stored text) without chunking or embedding, and says so in its summary
 line.
 
+When a document's text changes it is chunked again, but only chunk texts without a cached vector
+are embedded, and the summary says how many were computed and how many reused. With the default
+chunker, adding one sentence to Rust Book chapters of 5 to 59 chunks re-embedded 1 to 3 chunks;
+adding a paragraph of about 150 tokens re-embedded 1 to 4. With the fixed-window chunker
+(`RAGRS_CHUNK_STRATEGY=window`) the cache helps far less: an edit near the top moves every later
+boundary, so every chunk was embedded again. Numbers and method are in
+[ADR 0002](docs/adr/0002-ingest-manifest.md#embedding-cache).
+
 The first run downloads the embedding model (and, for reranked search, the reranker) from Hugging
 Face into `data/models`. Ingesting the sample corpus took under 3 minutes on the machine listed
 in `eval/report.md` (release build, CPU only, model download included).

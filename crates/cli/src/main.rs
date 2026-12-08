@@ -11,6 +11,7 @@ use rag_core::{Settings, telemetry};
 use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
 use rag_eval::report::format_utc;
 use rag_eval::{Environment, Report, golden};
+use rag_ingest::cache::EmbeddingCache;
 use rag_ingest::{Chunker, Freshness, IngestLock, IngestOptions, Ingestor, Manifest};
 use rag_llm::{Fallback, Ollama, OpenAiCompatible, Policy, Provider, Reliable};
 use rag_retrieval::{
@@ -315,10 +316,13 @@ async fn ingest(
         if let Err(e) = vector.reset().await {
             tracing::debug!(error = %e, "no collection to drop");
         }
-        match std::fs::remove_file(&manifest_path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e).context("removing manifest"),
+        let cache_path = EmbeddingCache::path_beside(&manifest_path);
+        for path in [&manifest_path, &cache_path] {
+            match std::fs::remove_file(path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).context("removing manifest and embedding cache"),
+            }
         }
     }
 
@@ -356,6 +360,12 @@ async fn ingest(
         report.unsupported,
         report.chunks_written
     );
+    if report.chunks_written > 0 {
+        println!(
+            "embeddings: {} computed, {} reused from the cache",
+            report.embeddings_computed, report.embeddings_reused
+        );
+    }
     if !report.skipped.is_empty() {
         println!("skipped {} file(s):", report.skipped.len());
         for (source, reason) in &report.skipped {

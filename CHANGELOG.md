@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Embedding cache: a changed document is re-chunked, but only new chunk texts are embedded. The
+  ingest summary reports vectors computed and reused.
 - `answers` runs each question several times (`--runs`, default 3) and reports stable and flaky
   questions, totals as mean, min and max, and failed calls.
 - The retrieval report lists which questions move up and down between modes.

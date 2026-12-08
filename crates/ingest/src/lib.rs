@@ -2,6 +2,7 @@
 //! and keyword indexes, skipping documents whose content has not changed.
 
 pub mod acl;
+pub mod cache;
 pub mod chunker;
 pub mod freshness;
 pub mod loader;

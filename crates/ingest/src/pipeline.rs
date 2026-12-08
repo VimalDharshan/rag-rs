@@ -1,5 +1,6 @@
 use crate::IngestError;
 use crate::acl;
+use crate::cache::EmbeddingCache;
 use crate::chunker::Chunker;
 use crate::loader::{self, SourceKind};
 use crate::manifest::{Entry, Manifest};
@@ -7,7 +8,7 @@ use crate::pdf;
 use rag_core::DocumentId;
 use rag_embed::Embedder;
 use rag_retrieval::{KeywordWriter, VectorWriter};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
@@ -46,6 +47,10 @@ pub struct IngestReport {
     /// Files that could not be read or decoded; the run continues past them.
     pub failed: Vec<String>,
     pub chunks_written: usize,
+    /// Of the chunks written, how many vectors the model computed and how many came from the
+    /// embedding cache.
+    pub embeddings_computed: usize,
+    pub embeddings_reused: usize,
 }
 
 impl IngestReport {
@@ -89,6 +94,11 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         }
 
         let mut report = IngestReport::default();
+        let mut cache = EmbeddingCache::load(
+            EmbeddingCache::path_beside(&self.manifest_path),
+            self.embedder.model_id(),
+            self.embedder.dimensions(),
+        );
         let mut seen: BTreeSet<String> = BTreeSet::new();
 
         let base = if root.is_file() {
@@ -107,7 +117,17 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             };
             seen.insert(source.clone());
             match self
-                .ingest_one(base, &path, &source, kind, opts, force, &mut manifest)
+                .ingest_one(
+                    base,
+                    &path,
+                    &source,
+                    kind,
+                    opts,
+                    force,
+                    &mut manifest,
+                    &mut cache,
+                    &mut report,
+                )
                 .await
             {
                 Ok(Outcome::Unchanged) => report.unchanged += 1,
@@ -141,7 +161,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                 }
                 Err(e) => {
                     // Store or embedder failure: stop, but keep what already succeeded.
-                    self.finish(&manifest)?;
+                    self.finish(&manifest, &mut cache)?;
                     return Err(e);
                 }
             }
@@ -169,14 +189,20 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             .iter()
             .filter(|(source, e)| seen.contains(*source) && e.acl_groups.is_empty())
             .count();
-        self.finish(&manifest)?;
+        self.finish(&manifest, &mut cache)?;
         Ok(report)
     }
 
     /// Commits the keyword index, then records the manifest. The order matters: the manifest is
     /// the claim "this is indexed", so it is written last.
-    fn finish(&mut self, manifest: &Manifest) -> Result<(), IngestError> {
+    fn finish(
+        &mut self,
+        manifest: &Manifest,
+        cache: &mut EmbeddingCache,
+    ) -> Result<(), IngestError> {
         self.keyword.commit()?;
+        let indexed: HashSet<DocumentId> = manifest.docs.values().map(|e| e.doc_id).collect();
+        cache.save(&indexed);
         manifest.save(&self.manifest_path)
     }
 
@@ -190,6 +216,8 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         opts: &IngestOptions,
         force: bool,
         manifest: &mut Manifest,
+        cache: &mut EmbeddingCache,
+        report: &mut IngestReport,
     ) -> Result<Outcome, IngestError> {
         let io = |e| IngestError::Io {
             path: path.display().to_string(),
@@ -271,15 +299,43 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         let chunks = self
             .chunker
             .chunk(doc_id, &doc, source, &acl_groups, &content_hash);
-        let texts: Vec<String> = chunks.iter().map(|c| c.text.clone()).collect();
-        let vectors = if texts.is_empty() {
+        // Only texts without a cached vector go to the model, each of them once.
+        let keys: Vec<String> = chunks.iter().map(|c| cache.key(&c.text)).collect();
+        let mut missing: Vec<String> = Vec::new();
+        let mut wanted: HashMap<&str, usize> = HashMap::new();
+        for (key, chunk) in keys.iter().zip(&chunks) {
+            if cache.get(key).is_none() && !wanted.contains_key(key.as_str()) {
+                wanted.insert(key, missing.len());
+                missing.push(chunk.text.clone());
+            }
+        }
+        let computed = missing.len();
+        let fresh = if missing.is_empty() {
             Vec::new()
         } else {
             let embedder = Arc::clone(&self.embedder);
-            tokio::task::spawn_blocking(move || embedder.embed(&texts))
+            tokio::task::spawn_blocking(move || embedder.embed(&missing))
                 .await
                 .map_err(|e| IngestError::Join(e.to_string()))??
         };
+        let vectors = keys
+            .iter()
+            .map(|key| {
+                cache
+                    .get(key)
+                    .or_else(|| wanted.get(key.as_str()).and_then(|&i| fresh.get(i)))
+                    .cloned()
+                    .ok_or_else(|| {
+                        rag_embed::EmbedError::Inference("fewer vectors than texts".into())
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        cache.set_document(
+            doc_id,
+            keys.iter().cloned().zip(vectors.iter().cloned()).collect(),
+        );
+        report.embeddings_computed += computed;
+        report.embeddings_reused += chunks.len() - computed;
 
         self.vector
             .replace_document(doc_id, &chunks, vectors)
@@ -407,7 +463,7 @@ mod tests {
     use rag_retrieval::{
         Mode, Retriever, RetrieverConfig, StoreError, TantivySearcher, TantivyWriter, VectorSearch,
     };
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -416,6 +472,7 @@ mod tests {
         /// The groups the "payload" currently holds. `update_acl` changes only this, never the
         /// chunks, the same way a Qdrant payload update leaves vectors and other fields alone.
         acl: Vec<String>,
+        vectors: Vec<Vec<f32>>,
     }
 
     /// In-memory stand-in for Qdrant. It also searches, honouring the stored groups, so tests can
@@ -447,6 +504,7 @@ mod tests {
                 FakeDoc {
                     chunks: chunks.to_vec(),
                     acl,
+                    vectors,
                 },
             );
             Ok(())
@@ -479,17 +537,22 @@ mod tests {
     impl VectorSearch for FakeVector {
         async fn search(
             &self,
-            _: Vec<f32>,
+            query: Vec<f32>,
             groups: &[String],
             limit: usize,
         ) -> Result<Vec<Hit>, StoreError> {
             let docs = self.0.lock().unwrap();
-            Ok(docs
+            let mut ranked: Vec<(f32, &rag_core::Chunk)> = docs
                 .values()
                 .filter(|d| d.acl.iter().any(|g| groups.contains(g)))
-                .flat_map(|d| d.chunks.iter())
+                .flat_map(|d| d.chunks.iter().zip(&d.vectors))
+                .map(|(c, v)| (v.iter().zip(&query).map(|(a, b)| a * b).sum(), c))
+                .collect();
+            ranked.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.text.cmp(&b.1.text)));
+            Ok(ranked
+                .into_iter()
                 .take(limit)
-                .map(|c| Hit {
+                .map(|(score, c)| Hit {
                     chunk_id: c.id,
                     doc_id: c.doc_id,
                     source: c.meta.source.clone(),
@@ -500,7 +563,7 @@ mod tests {
                     version: None,
                     modified: None,
                     text: c.text.clone(),
-                    score: 1.0,
+                    score,
                 })
                 .collect())
         }
@@ -509,17 +572,20 @@ mod tests {
     struct CountingEmbedder {
         inner: HashEmbedder,
         calls: Arc<AtomicUsize>,
+        texts: Arc<AtomicUsize>,
+        model: &'static str,
     }
 
     impl Embedder for CountingEmbedder {
         fn model_id(&self) -> &str {
-            self.inner.model_id()
+            self.model
         }
         fn dimensions(&self) -> usize {
             self.inner.dimensions()
         }
         fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
+            self.texts.fetch_add(texts.len(), Ordering::SeqCst);
             self.inner.embed(texts)
         }
     }
@@ -529,6 +595,7 @@ mod tests {
         data: tempfile::TempDir,
         vector: FakeVector,
         calls: Arc<AtomicUsize>,
+        texts: Arc<AtomicUsize>,
     }
 
     impl Fixture {
@@ -538,6 +605,7 @@ mod tests {
                 data: tempfile::tempdir().unwrap(),
                 vector: FakeVector::default(),
                 calls: Arc::new(AtomicUsize::new(0)),
+                texts: Arc::new(AtomicUsize::new(0)),
             }
         }
 
@@ -548,12 +616,18 @@ mod tests {
         }
 
         async fn run(&self, opts: &IngestOptions) -> IngestReport {
+            self.run_with(opts, "test-model").await
+        }
+
+        async fn run_with(&self, opts: &IngestOptions, model: &'static str) -> IngestReport {
             let mut ingestor = Ingestor {
                 vector: self.vector.clone(),
                 keyword: TantivyWriter::open(&self.data.path().join("tantivy")).unwrap(),
                 embedder: Arc::new(CountingEmbedder {
                     inner: HashEmbedder::new(32),
                     calls: Arc::clone(&self.calls),
+                    texts: Arc::clone(&self.texts),
+                    model,
                 }),
                 chunker: Chunker::by_chars(200, 20).unwrap(),
                 manifest_path: Manifest::path_in(self.data.path()),
@@ -861,6 +935,98 @@ alpha beta gamma",
         let r = f.run(&opts()).await;
         assert_eq!(r.removed, 1);
         assert!(visible(&f, &["hr"], Mode::Vector).await.is_empty());
+    }
+
+    /// Five sections of distinct text, each long enough to be several chunks.
+    fn sections(edited: Option<usize>) -> String {
+        (0..5)
+            .map(|s| {
+                let mut body: Vec<String> = (0..40).map(|w| format!("s{s}w{w} alpha")).collect();
+                if edited == Some(s) {
+                    body[3] = "rewritten beta".into();
+                }
+                format!("## Section {s}\n\n{}\n\n", body.join(" "))
+            })
+            .collect()
+    }
+
+    fn chunk_texts(f: &Fixture) -> BTreeSet<String> {
+        let docs = f.vector.0.lock().unwrap();
+        docs.values()
+            .flat_map(|d| d.chunks.iter().map(|c| c.text.clone()))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn editing_one_section_embeds_only_new_chunks_and_searches_like_a_full_reembed() {
+        let f = Fixture::new();
+        f.write("a.md", &sections(None));
+        let first = f.run(&opts()).await;
+        assert_eq!(first.embeddings_computed, first.chunks_written);
+        let old = chunk_texts(&f);
+        let texts = f.texts.load(Ordering::SeqCst);
+
+        f.write("a.md", &sections(Some(2)));
+        let r = f.run(&opts()).await;
+        let new = chunk_texts(&f);
+        let changed = new.difference(&old).count();
+        assert!(
+            changed > 0 && changed < new.len(),
+            "{changed} of {}",
+            new.len()
+        );
+        assert_eq!(r.embeddings_computed, changed);
+        assert_eq!(r.embeddings_reused, r.chunks_written - changed);
+        assert_eq!(f.texts.load(Ordering::SeqCst) - texts, changed);
+
+        let full = Fixture::new();
+        full.write("a.md", &sections(Some(2)));
+        full.run(&opts()).await;
+        // Every chunk is stored with exactly the vector a full re-embed gives it, and vector
+        // search ranks them the same. (BM25 scores are not compared: they depend on how the
+        // keyword index was built up, with or without a cache.)
+        let stored = |f: &Fixture| -> BTreeMap<String, Vec<u32>> {
+            let docs = f.vector.0.lock().unwrap();
+            docs.values()
+                .flat_map(|d| d.chunks.iter().zip(&d.vectors))
+                .map(|(c, v)| (c.text.clone(), v.iter().map(|x| x.to_bits()).collect()))
+                .collect()
+        };
+        assert_eq!(stored(&f), stored(&full));
+        let key = |hits: Vec<Hit>| -> Vec<(rag_core::ChunkId, String, f32)> {
+            hits.into_iter()
+                .map(|h| (h.chunk_id, h.text, h.score))
+                .collect()
+        };
+        assert_eq!(
+            key(visible(&f, &["public"], Mode::Vector).await),
+            key(visible(&full, &["public"], Mode::Vector).await)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_changed_model_invalidates_the_cache_and_a_missing_one_is_fine() {
+        let f = Fixture::new();
+        f.write("a.md", &sections(None));
+        let first = f.run(&opts()).await;
+
+        let r = f.run_with(&opts(), "another-model").await;
+        assert_eq!(r.embeddings_reused, 0);
+        assert_eq!(r.embeddings_computed, first.chunks_written);
+
+        // Forcing a re-index with the same model reuses everything.
+        let force = IngestOptions {
+            force: true,
+            ..opts()
+        };
+        let r = f.run_with(&force, "another-model").await;
+        assert_eq!(r.embeddings_computed, 0);
+
+        let path = EmbeddingCache::path_beside(&Manifest::path_in(f.data.path()));
+        std::fs::remove_file(&path).unwrap();
+        let r = f.run_with(&force, "another-model").await;
+        assert_eq!(r.embeddings_computed, first.chunks_written);
+        assert!(path.exists());
     }
 
     #[tokio::test]
