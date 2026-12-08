@@ -41,6 +41,37 @@ impl Report {
         }
     }
 
+    /// Why this run must not pass a quality gate; empty means it passes. A leak in any mode
+    /// fails. `min_hit5` and `min_mrr` apply to hybrid, the default search mode.
+    pub fn gate_failures(&self, min_hit5: Option<f64>, min_mrr: Option<f64>) -> Vec<String> {
+        let mut failures: Vec<String> = self
+            .modes
+            .iter()
+            .filter(|m| m.leaks > 0)
+            .map(|m| format!("{}: {} leaks", m.mode, m.leaks))
+            .collect();
+        if min_hit5.is_none() && min_mrr.is_none() {
+            return failures;
+        }
+        let Some(hybrid) = self.modes.iter().find(|m| m.mode == "hybrid") else {
+            failures.push("hybrid was not run".into());
+            return failures;
+        };
+        let hit5 = hybrid.hit_at.iter().find(|(k, _)| *k == 5).map(|(_, v)| *v);
+        for (name, value, min) in [
+            ("Hit@5", hit5, min_hit5),
+            ("MRR@10", Some(hybrid.mrr_at_10), min_mrr),
+        ] {
+            if let Some(min) = min
+                && value.is_none_or(|v| v < min)
+            {
+                let got = value.map_or("missing".into(), |v| format!("{v:.3}"));
+                failures.push(format!("hybrid {name} is {got}, below {min:.3}"));
+            }
+        }
+        failures
+    }
+
     pub fn to_markdown(&self) -> String {
         let e = &self.environment;
         let mut s = String::new();
@@ -264,5 +295,59 @@ mod tests {
         assert_eq!(format_utc(0), "1970-01-01 00:00");
         assert_eq!(format_utc(1_000_000_000), "2001-09-09 01:46");
         assert_eq!(format_utc(1_782_864_000), "2026-07-01 00:00");
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    fn report(hit5: f64, mrr: f64, leaks: usize) -> Report {
+        let environment = Environment {
+            date_utc: String::new(),
+            os: String::new(),
+            arch: String::new(),
+            cpu: String::new(),
+            logical_cores: 1,
+            embed_model: String::new(),
+            rerank_model: None,
+            chunking: String::new(),
+            candidates: 1,
+            rerank_top: 1,
+            rrf_k: 60.0,
+            documents: 1,
+            chunks: 1,
+            questions: 1,
+            rag_rs_version: String::new(),
+        };
+        let mut report = Report::new(environment, Vec::new());
+        report.modes.push(crate::ModeMetrics {
+            mode: "hybrid".into(),
+            questions: 1,
+            answerable: 1,
+            hit_at: vec![(5, hit5)],
+            mrr_at_10: mrr,
+            multihop: None,
+            leaks,
+            mean_latency_ms: 0.0,
+            p95_latency_ms: 0.0,
+        });
+        report
+    }
+
+    #[test]
+    fn leaks_and_low_scores_fail() {
+        assert!(
+            report(0.96, 0.92, 0)
+                .gate_failures(Some(0.93), Some(0.89))
+                .is_empty()
+        );
+        assert_eq!(report(0.96, 0.92, 1).gate_failures(None, None).len(), 1);
+        assert_eq!(
+            report(0.90, 0.80, 0)
+                .gate_failures(Some(0.93), Some(0.89))
+                .len(),
+            2
+        );
     }
 }

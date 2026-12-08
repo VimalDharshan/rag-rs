@@ -1,0 +1,53 @@
+name: Retrieval eval
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "crates/**"
+      - "eval/**"
+      - "Cargo.lock"
+      - ".github/workflows/eval.yml"
+  schedule:
+    # Weekly, so a change outside this repository (a model, an image) is noticed.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    name: golden set, leaks and thresholds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.3
+        ports:
+          - 6333:6333
+          - 6334:6334
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: data/models
+          key: models-bge-small-jina-turbo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: models-bge-small-jina-turbo-
+      - run: cargo build --release --locked -p rag-rs
+      - name: Wait for Qdrant
+        run: timeout 60 bash -c 'until curl -sf http://localhost:6333/readyz; do sleep 1; done'
+      - name: Qdrant integration tests
+        run: cargo test --release --locked -p rag-retrieval --test qdrant -- --ignored
+      - run: ./target/release/rag-rs ingest eval/corpus
+      - name: Golden set (fails on any leak or low hybrid scores)
+        run: ./target/release/rag-rs eval --out data/report.md --min-hit5 0.93 --min-mrr 0.89
+      - if: always()
+        run: if [ -f data/report.md ]; then cat data/report.md >> "$GITHUB_STEP_SUMMARY"; fi

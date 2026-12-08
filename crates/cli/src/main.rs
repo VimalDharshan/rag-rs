@@ -98,6 +98,12 @@ enum Command {
         /// Markdown report path; a JSON copy is written next to it.
         #[arg(long, default_value = "eval/report.md")]
         out: PathBuf,
+        /// Exit with an error if hybrid Hit@5 is below this. Any leak fails the run.
+        #[arg(long)]
+        min_hit5: Option<f64>,
+        /// Exit with an error if hybrid MRR@10 is below this.
+        #[arg(long)]
+        min_mrr: Option<f64>,
     },
 }
 
@@ -178,7 +184,12 @@ async fn main() -> Result<()> {
         },
         Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
-        Command::Eval { golden, out } => eval(&settings, &golden, &out).await,
+        Command::Eval {
+            golden,
+            out,
+            min_hit5,
+            min_mrr,
+        } => eval(&settings, &golden, &out, min_hit5, min_mrr).await,
     }
 }
 
@@ -585,7 +596,13 @@ async fn serve(settings: &Settings, bind: Option<String>, mode: Mode) -> Result<
     Ok(())
 }
 
-async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()> {
+async fn eval(
+    settings: &Settings,
+    golden_path: &Path,
+    out: &Path,
+    min_hit5: Option<f64>,
+    min_mrr: Option<f64>,
+) -> Result<()> {
     let questions = golden::load(golden_path)?;
     if questions.is_empty() {
         bail!("{} contains no questions", golden_path.display());
@@ -658,5 +675,10 @@ async fn eval(settings: &Settings, golden_path: &Path, out: &Path) -> Result<()>
         out.display(),
         out.with_extension("json").display()
     );
+    // Leaks are a failure whether or not thresholds were given.
+    let failures = report.gate_failures(min_hit5, min_mrr);
+    if !failures.is_empty() {
+        bail!("evaluation failed: {}", failures.join("; "));
+    }
     Ok(())
 }

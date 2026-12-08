@@ -1,6 +1,7 @@
 # rag-rs
 
 [![CI](https://github.com/VimalDharshan/rag-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/VimalDharshan/rag-rs/actions/workflows/ci.yml)
+[![Retrieval eval](https://github.com/VimalDharshan/rag-rs/actions/workflows/eval.yml/badge.svg)](https://github.com/VimalDharshan/rag-rs/actions/workflows/eval.yml)
 
 A document question-answering service in Rust that answers with citations, never shows a user
 a chunk they are not allowed to read, and ships with the evaluation that tells you whether each
@@ -86,6 +87,14 @@ of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB
   (prompt-injection and permission cases against a live model).
 
 ## Evaluation results
+
+CI re-runs the golden set on every push to main, on pull requests that touch code or the eval, and
+weekly. It fails on any permission leak, or if hybrid Hit@5 drops below 0.93 or MRR@10 below 0.89
+(measured: 0.965 and 0.922). The same gate runs locally:
+
+```powershell
+cargo run --release -p rag-rs -- eval --out data/report.md --min-hit5 0.93 --min-mrr 0.89
+```
 
 60 questions over 120 documents (1,735 chunks): the Rust Book chapters, four small documents
 used for permission tests, and three adversarial documents that no question can see. Full report with setup: `eval/report.md`.
