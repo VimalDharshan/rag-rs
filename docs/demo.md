@@ -8,8 +8,8 @@ to their file and section, to keep this readable. Timings are wall-clock from cu
 ## 1. A question the public corpus answers
 
 ```powershell
-curl.exe -N -H "authorization: Bearer <key for group public>" -H "content-type: application/json" `
-  -d '{"question":"What does Rust do about null references?"}' http://127.0.0.1:8080/query
+Set-Content q.json '{"question":"What does Rust do about null references?"}' -Encoding ascii
+curl.exe -N -H "authorization: Bearer <key for group public>" -H "content-type: application/json" --data-binary "@q.json" http://127.0.0.1:8080/query
 ```
 
 ```text

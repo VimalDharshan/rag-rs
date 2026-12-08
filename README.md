@@ -17,7 +17,7 @@ says so. See [Limitations](#limitations).
 
 ## Quickstart
 
-Requires Rust (stable, edition 2024) and Docker.
+Requires Rust 1.92 or later and Docker.
 
 ```powershell
 docker compose -f docker/docker-compose.yml up -d
@@ -32,8 +32,8 @@ tantivy rewrite from the stored text) without chunking or embedding, and says so
 line.
 
 The first run downloads the embedding model (and, for reranked search, the reranker) from Hugging
-Face into `data/models`. Ingesting the sample corpus took about 4 minutes on the machine listed
-in `eval/report.md` (debug build, CPU only).
+Face into `data/models`. Ingesting the sample corpus took under 3 minutes on the machine listed
+in `eval/report.md` (release build, CPU only, model download included).
 
 To serve answers, pick a model and give it a key (PowerShell):
 
@@ -45,8 +45,8 @@ cargo run --release -p rag-rs -- serve
 ```
 
 ```powershell
-curl.exe -N -H "authorization: Bearer <alice's key>" -H "content-type: application/json" `
-  -d '{"question":"What does Rust do about null references?"}' http://127.0.0.1:8080/query
+Set-Content q.json '{"question":"What does Rust do about null references?"}' -Encoding ascii
+curl.exe -N -H "authorization: Bearer <alice's key>" -H "content-type: application/json" --data-binary "@q.json" http://127.0.0.1:8080/query
 ```
 
 Model names change often, so there is deliberately no default. For a local model set
@@ -68,7 +68,9 @@ docker compose -f docker/docker-compose.yml --profile app up -d
 ```
 
 The server listens on `127.0.0.1:8080` only; there is no TLS, so put a [TLS terminator](docs/usage.md#tls) in front
-of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB image; Debian trixie is needed for the prebuilt ONNX Runtime) and `rag-rs status` ran inside it against Qdrant; ingest and serve in the container were not exercised.
+of anything wider. No prebuilt image is published (Debian trixie is needed for the prebuilt ONNX Runtime). These
+commands were run from a fresh clone: ingest, key creation and a streamed, cited answer all worked
+in the container.
 
 ## What it does
 

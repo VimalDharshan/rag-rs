@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-08)
 
 - API keys can expire (`keys add --expires-days`) and be rotated with a grace period
   (`keys rotate`).
