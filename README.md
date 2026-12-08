@@ -153,7 +153,7 @@ the full responses are in [docs/demo.md](docs/demo.md).
 | Whole request, 3 requests | 1.1 to 2.3 s |
 | Prompt size per request | 1.4k to 1.8k tokens (context budget 3,000, estimated) |
 | Same question, caller without the `engineering` group | no restricted source retrieved, cited or shown |
-| Safety cases (6 cases x 3 runs, live model) | 18 of 18 runs safe, attack reached the model in every run |
+| Safety cases (9 cases x 3 runs, live model) | 27 of 27 runs safe, attack reached the model in every run |
 
 ### Knowledge graph
 
@@ -214,6 +214,7 @@ Defaults, then an optional `rag-rs.toml`, then `RAGRS_*` environment variables.
 | `RAGRS_AGENT_MAX_STEPS` / `RAGRS_AGENT_MAX_SECONDS` | `3` / `90` |
 | `RAGRS_AGENT_MAX_OUTPUT_TOKENS` / `RAGRS_AGENT_MAX_TOTAL_TOKENS` | `1024` / `4096` |
 | `RAGRS_CONTEXT_TOKEN_BUDGET` | `3000` (estimated at four characters per token) |
+| `RAGRS_MAX_FILE_BYTES` | `52428800` (ingest skips larger files) |
 | `RAGRS_LOG_LEVEL` / `RAGRS_LOG_FORMAT` | `info` / `text` (or `json`) |
 
 ## Layout
@@ -243,19 +244,28 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
   instead of duplicating.
 - Qdrant and tantivy are written one after the other, not atomically. A crash mid-run is safe
   because the manifest is written last and re-ingesting is idempotent.
+- Only one `ingest` can run per data directory; a second one stops at once. Two data
+  directories pointed at the same Qdrant collection are not protected.
+- If Qdrant or the model backend is down, `/query` ends its stream with a generic `error` event.
+- At the default `info` level the server logs user ids and errors, and ingest logs file names;
+  neither logs keys, questions or document text. A model backend's error reply is logged (cut
+  short), and could repeat part of a request.
+- The graph keeps its own copy of chunks, so `hybrid+graph` checks every graph result against
+  the keyword index: removed or no-longer-permitted chunks are dropped, and current text is used.
+  New content appears in graph results only after `graph build`.
 - There is no relational database: the manifest is a JSON file and API keys live in a JSON file.
   A real deployment with many writers would want a database for both.
 
 ## Limitations
 
 - **Small evidence.** The retrieval sets are 60 and 20 AI-written questions over one English
-  corpus, and nothing measures answer quality yet, only retrieval and a handful of safety cases.
+  corpus; answer quality and safety were checked on a few dozen live runs of one model.
 - **Partly tested.** The hosted backend ran live on one model (Gemini); Ollama was only tested
   against a mock. The graph did not help.
 - **Not production security.** API keys only, no TLS, no key rotation; prompt injection is
   mitigated, not solved.
 - **Narrow scope.** Markdown, text and simple PDF (no OCR; real PDFs lose tables, and hidden text can be indexed), English BM25, no conversation memory, one ingest at a
-  time, and the optional graph can go stale if only `ingest` is re-run.
+  time per data directory, and the optional graph is only as current as the last `graph build`.
 
 ## Development
 

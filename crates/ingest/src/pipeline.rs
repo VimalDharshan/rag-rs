@@ -19,6 +19,8 @@ pub struct IngestOptions {
     pub default_acl_groups: Vec<String>,
     /// Groups for PDFs that no `.acl` file covers. Empty means such a PDF is visible to nobody.
     pub pdf_acl_groups: Vec<String>,
+    /// Files larger than this are skipped without being read.
+    pub max_file_bytes: Option<u64>,
     /// Re-index every document even if unchanged.
     pub force: bool,
     /// Remove indexed documents whose source file no longer exists under the ingest root.
@@ -34,7 +36,8 @@ pub struct IngestReport {
     /// `updated` counts full re-indexes.
     pub acl_updated: usize,
     pub removed: usize,
-    /// PDFs that could not be turned into text, with the reason. They are not in the index.
+    /// Files that are too large, or PDFs that could not be turned into text, with the reason.
+    /// They are not in the index.
     pub skipped: Vec<(String, String)>,
     /// PDFs indexed with no groups, so nobody can see them.
     pub without_groups: usize,
@@ -117,8 +120,12 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                     report.updated += 1;
                     report.chunks_written += n;
                 }
-                Err(IngestError::Pdf { reason, .. }) => {
-                    warn!(%source, %reason, "skipping PDF");
+                Err(e @ (IngestError::Pdf { .. } | IngestError::TooLarge { .. })) => {
+                    let reason = match e {
+                        IngestError::Pdf { reason, .. } => reason.to_string(),
+                        other => other.to_string(),
+                    };
+                    warn!(%source, %reason, "skipping file");
                     // The file changed into something unreadable: do not keep serving the old
                     // text.
                     if let Some(entry) = manifest.docs.remove(&source) {
@@ -126,7 +133,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                         self.keyword.remove_document(entry.doc_id);
                         report.removed += 1;
                     }
-                    report.skipped.push((source, reason.to_string()));
+                    report.skipped.push((source, reason));
                 }
                 Err(e @ (IngestError::Io { .. } | IngestError::NotUtf8 { .. })) => {
                     warn!(%source, error = %e, "skipping file");
@@ -184,10 +191,17 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         force: bool,
         manifest: &mut Manifest,
     ) -> Result<Outcome, IngestError> {
-        let bytes = tokio::fs::read(path).await.map_err(|e| IngestError::Io {
+        let io = |e| IngestError::Io {
             path: path.display().to_string(),
             source: e,
-        })?;
+        };
+        let size = tokio::fs::metadata(path).await.map_err(io)?.len();
+        if let Some(limit) = opts.max_file_bytes
+            && size > limit
+        {
+            return Err(IngestError::TooLarge { bytes: size, limit });
+        }
+        let bytes = tokio::fs::read(path).await.map_err(io)?;
         let content_hash = blake3::hash(&bytes).to_hex().to_string();
         // Not part of the fingerprint: touching a file without changing it re-indexes nothing.
         let modified = tokio::fs::metadata(path)
@@ -767,6 +781,22 @@ alpha beta gamma",
         assert!(f.run(&opts()).await.is_noop());
         let filled = Manifest::load(&manifest_path).unwrap();
         assert_eq!(filled.docs["a.md"].modified, entry.modified);
+    }
+
+    #[tokio::test]
+    async fn an_oversized_file_is_skipped_and_its_old_chunks_removed() {
+        let f = Fixture::new();
+        f.write("a.md", "alpha beta small");
+        let limited = IngestOptions {
+            max_file_bytes: Some(100),
+            ..opts()
+        };
+        assert_eq!(f.run(&limited).await.added, 1);
+
+        f.write("a.md", &LONG.repeat(3));
+        let report = f.run(&limited).await;
+        assert_eq!((report.skipped.len(), report.removed), (1, 1));
+        assert!(visible(&f, &["public"], Mode::Bm25).await.is_empty());
     }
 
     #[tokio::test]

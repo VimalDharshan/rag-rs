@@ -10,7 +10,7 @@ use rag_core::{Settings, telemetry};
 use rag_embed::{Embedder, FastEmbedder, FastReranker, HashEmbedder, Reranker};
 use rag_eval::report::format_utc;
 use rag_eval::{Environment, Report, golden};
-use rag_ingest::{Chunker, Freshness, IngestOptions, Ingestor, Manifest};
+use rag_ingest::{Chunker, Freshness, IngestLock, IngestOptions, Ingestor, Manifest};
 use rag_llm::{Fallback, Ollama, OpenAiCompatible, Policy, Provider, Reliable};
 use rag_retrieval::{
     KeywordWriter, Mode, QdrantStore, Retriever, RetrieverConfig, TantivySearcher, TantivyWriter,
@@ -273,6 +273,8 @@ async fn ingest(
     prune: bool,
     reset: bool,
 ) -> Result<()> {
+    // Taken before anything is touched, so a `--reset` cannot delete another run's index.
+    let _lock = IngestLock::acquire(&settings.data_dir)?;
     let embedder = build_embedder(settings).await?;
     let vector = QdrantStore::connect(&settings.qdrant_url, &settings.qdrant_collection)?;
     let tantivy_dir = settings.data_dir.join("tantivy");
@@ -316,6 +318,7 @@ async fn ingest(
             acl_groups.clone()
         },
         pdf_acl_groups: acl_groups,
+        max_file_bytes: Some(settings.max_file_bytes),
         force,
         prune,
     };
@@ -335,7 +338,7 @@ async fn ingest(
         report.chunks_written
     );
     if !report.skipped.is_empty() {
-        println!("skipped {} PDF(s):", report.skipped.len());
+        println!("skipped {} file(s):", report.skipped.len());
         for (source, reason) in &report.skipped {
             println!("  {source}: {reason}");
         }

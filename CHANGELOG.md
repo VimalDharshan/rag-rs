@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Security: `hybrid+graph` could return a chunk whose access had been removed by `ingest` since
+  the last `graph build`. Graph results are now checked against the current index.
+- A lock allows one `ingest` per data directory (also protects against `--reset` mid-run).
+- Ingest skips files over `max_file_bytes` (50 MiB).
 - `hybrid+auto` search mode: reranks only when vector and BM25 search disagree on the top
   document. Opt-in; see `eval/reranker_routing.md`.
 - Fixed: with Gemini 3 models, an answer that needed a second search failed with HTTP 400.

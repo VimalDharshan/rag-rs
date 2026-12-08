@@ -137,6 +137,8 @@ pub struct Settings {
     pub agent_max_total_tokens: u32,
     /// Token budget for retrieved context in the prompt.
     pub context_token_budget: usize,
+    /// Ingest skips files larger than this many bytes.
+    pub max_file_bytes: u64,
 }
 
 impl Default for Settings {
@@ -181,6 +183,7 @@ impl Default for Settings {
             agent_max_output_tokens: 1024,
             agent_max_total_tokens: 4096,
             context_token_budget: 3000,
+            max_file_bytes: 50 * 1024 * 1024,
         }
     }
 }

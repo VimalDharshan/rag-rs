@@ -165,6 +165,51 @@ async fn group_changes_and_removal_apply_to_the_next_request_without_a_restart()
     assert_eq!(answer().await.0, 401);
 }
 
+struct StoreDown;
+
+impl Search for StoreDown {
+    fn search<'a>(&'a self, _: &'a Query) -> BoxFuture<'a, Result<Vec<Hit>, SearchError>> {
+        Box::pin(async { Err(SearchError("connect to qdrant-host:6334 refused".into())) })
+    }
+}
+
+#[tokio::test]
+async fn a_backend_that_is_down_ends_the_stream_with_a_generic_error() {
+    // The model backend is down: nothing listens on port 9.
+    let api = api_over("http://127.0.0.1:9").await;
+    let text = ask(&api, &api.public_key, "refunds?")
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(text.contains("the language model backend failed"), "{text}");
+    assert!(
+        !text.contains("127.0.0.1"),
+        "upstream address leaked: {text}"
+    );
+
+    // The index is down.
+    let api = api_with("http://127.0.0.1:9", |state| {
+        let provider = OpenAiCompatible::new("mock", "http://127.0.0.1:9", None, "m").unwrap();
+        state.agent = Agent::new(
+            Arc::new(provider),
+            Arc::new(StoreDown),
+            AgentConfig::default(),
+        );
+    })
+    .await;
+    let text = ask(&api, &api.public_key, "refunds?")
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(text.contains("retrieval failed"), "{text}");
+    assert!(
+        !text.contains("qdrant-host"),
+        "store address leaked: {text}"
+    );
+}
+
 #[tokio::test]
 async fn streams_a_cited_answer_over_sse() {
     let llm = spawn(sse_llm(&["Refunds take 14 days ", "[1]."])).await;
