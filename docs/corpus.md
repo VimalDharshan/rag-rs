@@ -57,3 +57,18 @@ mechanically: each expected document contains a key term from the answer. They w
 validated by independent human annotators. Some questions can legitimately be answered by
 more than one chapter; only the chapters listed count as correct, which understates every
 mode's score.
+
+## Test fixtures
+
+`crates/ingest/tests/fixtures/pdf/` holds small PDFs generated for these tests (their text is
+made up) and `irs-fw9.pdf`, IRS Form W-9 (Rev. March 2024), downloaded unmodified from
+https://www.irs.gov/pub/irs-pdf/fw9.pdf. It is a work of the US federal government and not
+subject to copyright in the United States. The file's embedded metadata is the publisher's.
+
+## Models
+
+Models are downloaded on first use and are not part of this repository. The defaults are
+[BGE small English v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT) for embeddings and
+[Jina Reranker v1 turbo English](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
+(Apache-2.0) for reranking, as declared on their model cards. If you configure other models,
+check their licences: some rerankers are not licensed for commercial use.
