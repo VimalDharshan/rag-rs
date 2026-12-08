@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: with Gemini 3 models, an answer that needed a second search failed with HTTP 400.
+- New `answers` command: citation correctness and support, with an optional model judge.
 - PDF extraction: text outside the page is dropped, sideways text forms lines, repeated headers
   and footers are found by position, and words split across pages are rejoined. PDFs are
   re-indexed once.

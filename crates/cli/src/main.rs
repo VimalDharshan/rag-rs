@@ -1,3 +1,4 @@
+mod answers;
 #[cfg(feature = "graph")]
 mod graph_cmd;
 mod safety;
@@ -79,6 +80,19 @@ enum Command {
         repeats: usize,
         #[arg(long, default_value = "hybrid")]
         mode: Mode,
+    },
+    /// Check citations and their support in answers from a live model.
+    Answers {
+        #[arg(long, default_value = "eval/golden_questions.jsonl")]
+        golden: PathBuf,
+        #[arg(long, default_value = "eval/answer_report.md")]
+        out: PathBuf,
+        /// How many answerable questions, evenly spaced through the file.
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        /// Also ask the model whether each answer is supported (a second call per answer).
+        #[arg(long)]
+        judge: bool,
     },
     /// Build and inspect the knowledge graph (needs `--features graph` and Neo4j).
     #[cfg(feature = "graph")]
@@ -177,6 +191,12 @@ async fn main() -> Result<()> {
             repeats,
             mode,
         } => safety_cmd(&settings, &cases, &out, repeats, mode).await,
+        Command::Answers {
+            golden,
+            out,
+            limit,
+            judge,
+        } => answers_cmd(&settings, &golden, &out, limit, judge).await,
         #[cfg(feature = "graph")]
         Command::Graph { action } => match action {
             GraphAction::Build {
@@ -493,16 +513,20 @@ pub(crate) fn build_provider(settings: &Settings) -> Result<Arc<dyn Provider>> {
     Ok(Arc::new(Fallback::new(chain)))
 }
 
-fn build_agent(settings: &Settings, retriever: CliRetriever, mode: Mode) -> Result<Agent> {
-    let provider = build_provider(settings)?;
-    let config = AgentConfig {
+fn agent_config(settings: &Settings) -> AgentConfig {
+    AgentConfig {
         max_steps: settings.agent_max_steps,
         max_duration: std::time::Duration::from_secs(settings.agent_max_seconds),
         max_output_tokens: settings.agent_max_output_tokens,
         max_total_tokens: settings.agent_max_total_tokens,
         context_token_budget: settings.context_token_budget,
         ..AgentConfig::default()
-    };
+    }
+}
+
+fn build_agent(settings: &Settings, retriever: CliRetriever, mode: Mode) -> Result<Agent> {
+    let provider = build_provider(settings)?;
+    let config = agent_config(settings);
     Ok(Agent::new(
         provider,
         Arc::new(DatedSearch {
@@ -511,6 +535,40 @@ fn build_agent(settings: &Settings, retriever: CliRetriever, mode: Mode) -> Resu
         }),
         config,
     ))
+}
+
+async fn answers_cmd(
+    settings: &Settings,
+    golden_path: &Path,
+    out: &Path,
+    limit: usize,
+    judge: bool,
+) -> Result<()> {
+    let questions = answers::sample(golden::load(golden_path)?, limit);
+    let (retriever, _) = build_retriever(settings, false).await?;
+    let provider = build_provider(settings)?;
+    let seen = answers::Seen::default();
+    let search = answers::Recording {
+        inner: RetrieverSearch {
+            retriever,
+            mode: Mode::Hybrid,
+        },
+        seen: seen.clone(),
+    };
+    let agent = Agent::new(
+        Arc::clone(&provider),
+        Arc::new(search),
+        agent_config(settings),
+    );
+    let judge_with = judge.then_some(provider.as_ref());
+    let results = answers::run(&agent, &seen, &questions, judge_with).await?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let markdown = answers::to_markdown(&results, &settings.llm_hosted_model, &format_utc(now));
+    std::fs::write(out, &markdown).with_context(|| format!("writing {}", out.display()))?;
+    println!("{markdown}");
+    Ok(())
 }
 
 async fn safety_cmd(

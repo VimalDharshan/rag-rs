@@ -163,6 +163,13 @@ reranker, and it lowered MRR on ordinary questions from 0.922 to 0.859. Details,
 extraction cost are in [docs/usage.md](docs/usage.md#knowledge-graph-optional) and
 [ADR 0007](docs/adr/0007-graph-retrieval.md).
 
+### Answer quality
+
+`rag-rs answers --judge` runs a live model over golden questions and checks its citations. On 20
+questions with `gemini-3.5-flash-lite`: every answer cited something, 18 cited the expected
+document, and 74% of sentences carried a citation. Details and limits (one run, one small model,
+and a judge that is the same model) are in [eval/answer_report.md](eval/answer_report.md).
+
 ## Design decisions
 
 Each is a short record with the reasoning and the limits:
