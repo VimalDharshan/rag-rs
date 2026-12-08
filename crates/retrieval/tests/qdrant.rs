@@ -15,6 +15,7 @@ fn chunk(doc: DocumentId, index: u32) -> Chunk {
             source: "t.md".into(),
             title: None,
             page: None,
+            page_end: None,
             section: None,
             acl_groups: vec!["public".into()],
             content_hash: "h".into(),

@@ -79,6 +79,7 @@ impl QdrantStore {
             "source": m.source,
             "title": m.title,
             "page": m.page,
+            "page_end": m.page_end,
             "section": m.section,
             "acl_groups": m.acl_groups,
             "content_hash": m.content_hash,

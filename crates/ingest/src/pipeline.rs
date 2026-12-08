@@ -1,7 +1,9 @@
 use crate::IngestError;
+use crate::acl;
 use crate::chunker::Chunker;
 use crate::loader::{self, SourceKind};
 use crate::manifest::{Entry, Manifest};
+use crate::pdf;
 use rag_core::DocumentId;
 use rag_embed::Embedder;
 use rag_retrieval::{KeywordWriter, VectorWriter};
@@ -15,6 +17,8 @@ use walkdir::WalkDir;
 pub struct IngestOptions {
     /// ACL groups for documents that do not declare their own in front matter.
     pub default_acl_groups: Vec<String>,
+    /// Groups for PDFs that no `.acl` file covers. Empty means such a PDF is visible to nobody.
+    pub pdf_acl_groups: Vec<String>,
     /// Re-index every document even if unchanged.
     pub force: bool,
     /// Remove indexed documents whose source file no longer exists under the ingest root.
@@ -30,6 +34,10 @@ pub struct IngestReport {
     /// `updated` counts full re-indexes.
     pub acl_updated: usize,
     pub removed: usize,
+    /// PDFs that could not be turned into text, with the reason. They are not in the index.
+    pub skipped: Vec<(String, String)>,
+    /// PDFs indexed with no groups, so nobody can see them.
+    pub without_groups: usize,
     /// Files with an extension no loader handles.
     pub unsupported: usize,
     /// Files that could not be read or decoded; the run continues past them.
@@ -80,7 +88,15 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         let mut report = IngestReport::default();
         let mut seen: BTreeSet<String> = BTreeSet::new();
 
+        let base = if root.is_file() {
+            root.parent().unwrap_or(root)
+        } else {
+            root
+        };
         for (path, source) in scan(root)? {
+            if acl::is_rule_file(&path) {
+                continue;
+            }
             let Some(kind) = SourceKind::from_path(&path) else {
                 debug!(%source, "skipping unsupported file type");
                 report.unsupported += 1;
@@ -88,7 +104,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             };
             seen.insert(source.clone());
             match self
-                .ingest_one(&path, &source, kind, opts, force, &mut manifest)
+                .ingest_one(base, &path, &source, kind, opts, force, &mut manifest)
                 .await
             {
                 Ok(Outcome::Unchanged) => report.unchanged += 1,
@@ -100,6 +116,17 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
                 Ok(Outcome::Updated(n)) => {
                     report.updated += 1;
                     report.chunks_written += n;
+                }
+                Err(IngestError::Pdf { reason, .. }) => {
+                    warn!(%source, %reason, "skipping PDF");
+                    // The file changed into something unreadable: do not keep serving the old
+                    // text.
+                    if let Some(entry) = manifest.docs.remove(&source) {
+                        self.vector.remove_document(entry.doc_id).await?;
+                        self.keyword.remove_document(entry.doc_id);
+                        report.removed += 1;
+                    }
+                    report.skipped.push((source, reason.to_string()));
                 }
                 Err(e @ (IngestError::Io { .. } | IngestError::NotUtf8 { .. })) => {
                     warn!(%source, error = %e, "skipping file");
@@ -130,6 +157,11 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             }
         }
 
+        report.without_groups = manifest
+            .docs
+            .iter()
+            .filter(|(source, e)| seen.contains(*source) && e.acl_groups.is_empty())
+            .count();
         self.finish(&manifest)?;
         Ok(report)
     }
@@ -141,8 +173,10 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         manifest.save(&self.manifest_path)
     }
 
+    #[allow(clippy::too_many_arguments)] // one file and the run it belongs to
     async fn ingest_one(
         &mut self,
+        base: &Path,
         path: &Path,
         source: &str,
         kind: SourceKind,
@@ -155,12 +189,18 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
             source: e,
         })?;
         let content_hash = blake3::hash(&bytes).to_hex().to_string();
-        let doc = loader::load(path, kind, &bytes)?;
-        let acl_groups = doc
-            .acl_groups
-            .clone()
-            .unwrap_or_else(|| opts.default_acl_groups.clone());
-        let fingerprint = self.fingerprint(&content_hash);
+        // PDF groups come from files beside the PDF, so an unchanged PDF is not parsed again.
+        let (parsed, acl_groups) = if kind == SourceKind::Pdf {
+            (None, acl::pdf_groups(base, path, &opts.pdf_acl_groups))
+        } else {
+            let doc = loader::load(path, kind, &bytes)?;
+            let groups = doc
+                .acl_groups
+                .clone()
+                .unwrap_or_else(|| opts.default_acl_groups.clone());
+            (Some(doc), groups)
+        };
+        let fingerprint = self.fingerprint(&content_hash, kind);
         let doc_id = DocumentId::from_source(source);
 
         let existing = manifest.docs.get(source);
@@ -186,6 +226,15 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         }
         let was_indexed = existing.is_some();
 
+        let doc = match parsed {
+            Some(doc) => doc,
+            None => {
+                let owned = path.to_path_buf();
+                tokio::task::spawn_blocking(move || loader::load(&owned, kind, &bytes))
+                    .await
+                    .map_err(|e| IngestError::Join(e.to_string()))??
+            }
+        };
         let chunks = self
             .chunker
             .chunk(doc_id, &doc, source, &acl_groups, &content_hash);
@@ -222,7 +271,7 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         })
     }
 
-    fn fingerprint(&self, content_hash: &str) -> String {
+    fn fingerprint(&self, content_hash: &str, kind: SourceKind) -> String {
         let mut h = blake3::Hasher::new();
         h.update(content_hash.as_bytes());
         h.update(b"\0");
@@ -230,6 +279,10 @@ impl<V: VectorWriter, K: KeywordWriter + Send> Ingestor<V, K> {
         // Chunk settings are part of the fingerprint so changing them re-indexes everything.
         h.update(b"\0");
         h.update(self.chunker.description().as_bytes());
+        if kind == SourceKind::Pdf {
+            h.update(b"\0");
+            h.update(pdf::EXTRACTOR_VERSION.as_bytes());
+        }
         h.finalize().to_hex().to_string()
     }
 }
@@ -249,10 +302,12 @@ enum Outcome {
 /// Reads and chunks one file the way ingestion does, without touching any index. Returns the
 /// chunks, the content hash and the ACL groups that applied.
 pub async fn load_chunks(
+    root: &Path,
     path: &Path,
     source: &str,
     kind: SourceKind,
     default_acl_groups: &[String],
+    pdf_acl_groups: &[String],
     chunker: &Chunker,
 ) -> Result<(Vec<rag_core::Chunk>, String, Vec<String>), IngestError> {
     let bytes = tokio::fs::read(path).await.map_err(|e| IngestError::Io {
@@ -261,10 +316,13 @@ pub async fn load_chunks(
     })?;
     let content_hash = blake3::hash(&bytes).to_hex().to_string();
     let doc = loader::load(path, kind, &bytes)?;
-    let acl_groups = doc
-        .acl_groups
-        .clone()
-        .unwrap_or_else(|| default_acl_groups.to_vec());
+    let acl_groups = if kind == SourceKind::Pdf {
+        acl::pdf_groups(root, path, pdf_acl_groups)
+    } else {
+        doc.acl_groups
+            .clone()
+            .unwrap_or_else(|| default_acl_groups.to_vec())
+    };
     let chunks = chunker.chunk(
         DocumentId::from_source(source),
         &doc,
@@ -404,6 +462,7 @@ mod tests {
                     title: None,
                     section: None,
                     page: None,
+                    page_end: None,
                     text: c.text.clone(),
                     score: 1.0,
                 })
@@ -481,7 +540,7 @@ mod tests {
         let f = Fixture::new();
         f.write("a.md", &format!("# A\n\n{}", LONG.repeat(4)));
         f.write("sub/b.txt", &LONG.repeat(3));
-        f.write("skip.pdf", "ignored");
+        f.write("skip.docx", "ignored");
 
         let first = f.run(&opts()).await;
         assert_eq!((first.added, first.updated, first.unchanged), (2, 0, 0));
@@ -663,6 +722,51 @@ mod tests {
         let m = Manifest::load(&Manifest::path_in(f.data.path())).unwrap();
         assert_eq!(m.docs.keys().collect::<Vec<_>>(), vec!["a.md"]);
         assert_eq!(f.vector.point_count().await.unwrap(), m.total_chunks());
+    }
+
+    fn copy_fixture(f: &Fixture, name: &str, to: &str) {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pdf")
+            .join(name);
+        let to = f.corpus.path().join(to);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(from, to).unwrap();
+    }
+
+    #[tokio::test]
+    async fn pdfs_are_visible_only_to_the_groups_their_acl_files_grant() {
+        let f = Fixture::new();
+        copy_fixture(&f, "outline.pdf", "hr/handbook.pdf");
+        copy_fixture(&f, "scanned.pdf", "scan.pdf");
+        copy_fixture(&f, "encrypted.pdf", "locked.pdf");
+        // The text default is `public`, but a PDF with no rule and no flag is for nobody.
+        let r = f.run(&opts()).await;
+        assert_eq!((r.added, r.without_groups), (1, 1));
+        assert_eq!(r.skipped.len(), 2, "{:?}", r.skipped);
+        assert!(r.failed.is_empty());
+        for mode in [Mode::Vector, Mode::Bm25, Mode::Hybrid] {
+            assert!(visible(&f, &["public", "hr"], mode).await.is_empty());
+        }
+        let calls = f.calls.load(Ordering::SeqCst);
+
+        f.write(
+            "hr/.acl", "hr
+",
+        );
+        let r = f.run(&opts()).await;
+        assert_eq!((r.acl_updated, r.without_groups), (1, 0));
+        assert_eq!(f.calls.load(Ordering::SeqCst), calls, "no re-embedding");
+        assert_eq!(r.unsupported, 0, "rule files are not documents");
+        for mode in [Mode::Vector, Mode::Hybrid] {
+            assert!(!visible(&f, &["hr"], mode).await.is_empty(), "{mode:?}");
+            assert!(visible(&f, &["public"], mode).await.is_empty(), "{mode:?}");
+        }
+
+        // A PDF that turns unreadable must not keep serving its old text.
+        copy_fixture(&f, "scanned.pdf", "hr/handbook.pdf");
+        let r = f.run(&opts()).await;
+        assert_eq!(r.removed, 1);
+        assert!(visible(&f, &["hr"], Mode::Vector).await.is_empty());
     }
 
     #[tokio::test]

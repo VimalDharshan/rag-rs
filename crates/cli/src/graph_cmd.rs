@@ -24,11 +24,16 @@ pub async fn connect(settings: &Settings) -> Result<Neo4jStore> {
 pub async fn build(
     settings: &Settings,
     root: &Path,
-    default_acl: Vec<String>,
+    pdf_acl: Vec<String>,
     limit: Option<usize>,
     force: bool,
     prune: bool,
 ) -> Result<()> {
+    let default_acl = if pdf_acl.is_empty() {
+        vec!["public".to_owned()]
+    } else {
+        pdf_acl.clone()
+    };
     let store = connect(settings).await?;
     let embedder = build_embedder(settings).await?;
     let chunker = build_chunker(settings, &embedder)?;
@@ -41,12 +46,22 @@ pub async fn build(
     let mut seen = BTreeSet::new();
 
     for (path, source) in scan(root)? {
+        if rag_ingest::acl::is_rule_file(&path) {
+            continue;
+        }
         let Some(kind) = SourceKind::from_path(&path) else {
             continue;
         };
         seen.insert(source.clone());
-        let (chunks, content_hash, acl) =
-            load_chunks(&path, &source, kind, &default_acl, &chunker).await?;
+        let loaded =
+            load_chunks(root, &path, &source, kind, &default_acl, &pdf_acl, &chunker).await;
+        let (chunks, content_hash, acl) = match loaded {
+            Err(rag_ingest::IngestError::Pdf { reason, .. }) => {
+                eprintln!("skipping {source}: {reason}");
+                continue;
+            }
+            other => other?,
+        };
         let mut h = blake3::Hasher::new();
         for part in [
             content_hash.as_str(),

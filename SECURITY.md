@@ -17,6 +17,8 @@ what you expected and what happened. Reports are handled on a best-effort basis.
 
 ## Known gaps (not vulnerabilities to report)
 
+- PDF parsing runs in the ingest process. Parser panics are caught, but a hostile file could still
+  exhaust memory or the stack; ingest only PDFs from sources you trust.
 - No TLS: run behind a TLS terminator for anything beyond loopback.
 - API keys only; no expiry, rotation workflow or failed-login throttling.
 - Prompt injection is mitigated (escaped sources, data-only instructions, validated citations)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- PDF ingestion: heading paths from bookmarks (else `page N`), page numbers on chunks and
+  citations, `.acl` files for access groups (no groups means visible to nobody), and a skipped list
+  for scanned, encrypted and broken files. Measured on generated PDFs only; see
+  `eval/pdf_comparison.md` and ADR 0008. Existing indexes keep working.
 - `search` now defaults to `hybrid` instead of `hybrid+rerank` (`serve` and `safety` already
   did). On the 60 ordinary questions hybrid scored Hit@1 0.895 at 81 ms against 0.842 at
   1,068 ms. Reranking is still available with `--mode hybrid+rerank`, and the reranker model is

@@ -36,6 +36,7 @@ fn chunk(source: &str, text: &str, groups: &[&str]) -> Chunk {
             source: source.into(),
             title: None,
             page: None,
+            page_end: None,
             section: Some("S".into()),
             acl_groups: groups.iter().map(|g| g.to_string()).collect(),
             content_hash: "h".into(),

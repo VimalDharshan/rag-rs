@@ -88,6 +88,10 @@ fn hit_from_point(point: ScoredPoint) -> Result<Hit, StoreError> {
             .get("page")
             .and_then(serde_json::Value::as_u64)
             .map(|p| p as u32),
+        page_end: payload
+            .get("page_end")
+            .and_then(serde_json::Value::as_u64)
+            .map(|p| p as u32),
         text: text("text").ok_or_else(|| malformed("text"))?,
         score: point.score,
     })
@@ -189,6 +193,11 @@ impl KeywordSearch for TantivySearcher {
                         .get_first(f.page)
                         .and_then(|v| v.as_u64())
                         .map(|p| p as u32),
+                    page_end: doc
+                        .get_all(f.page)
+                        .filter_map(|v| v.as_u64())
+                        .max()
+                        .map(|p| p as u32),
                     text: get(f.text).ok_or_else(|| malformed("text"))?,
                     score,
                 })
@@ -214,6 +223,7 @@ mod tests {
                 source: doc.into(),
                 title: None,
                 page: None,
+                page_end: None,
                 section: Some("Sec".into()),
                 acl_groups: groups.iter().map(|s| s.to_string()).collect(),
                 content_hash: "h".into(),

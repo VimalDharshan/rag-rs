@@ -46,6 +46,7 @@ mod tests {
             title: None,
             section: None,
             page: None,
+            page_end: None,
             text: format!("c{n}"),
             score: 0.0,
         }

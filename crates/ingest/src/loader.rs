@@ -1,10 +1,12 @@
 use crate::IngestError;
+use crate::pdf;
 use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
     Markdown,
     PlainText,
+    Pdf,
 }
 
 impl SourceKind {
@@ -13,6 +15,7 @@ impl SourceKind {
         match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
             "md" | "markdown" => Some(Self::Markdown),
             "txt" => Some(Self::PlainText),
+            "pdf" => Some(Self::Pdf),
             _ => None,
         }
     }
@@ -27,10 +30,23 @@ pub struct LoadedDocument {
     pub acl_groups: Option<Vec<String>>,
     /// Text to chunk, with `\n` line endings and front matter removed.
     pub body: String,
+    /// Page and outline positions in `body`; only for PDFs.
+    pub pdf: Option<PdfLayout>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfLayout {
+    /// (offset in `body`, page number)
+    pub pages: Vec<(usize, u32)>,
+    /// (offset in `body`, heading path)
+    pub headings: Vec<(usize, String)>,
 }
 
 /// Decodes raw bytes. `path` is only used in error messages and as a title fallback.
 pub fn load(path: &Path, kind: SourceKind, bytes: &[u8]) -> Result<LoadedDocument, IngestError> {
+    if kind == SourceKind::Pdf {
+        return load_pdf(path, bytes);
+    }
     let text = std::str::from_utf8(bytes).map_err(|_| IngestError::NotUtf8 {
         path: path.display().to_string(),
     })?;
@@ -44,7 +60,7 @@ pub fn load(path: &Path, kind: SourceKind, bytes: &[u8]) -> Result<LoadedDocumen
     let (front, body) = split_front_matter(&text);
     let title = front.title.or_else(|| match kind {
         SourceKind::Markdown => first_h1(body),
-        SourceKind::PlainText => None,
+        SourceKind::PlainText | SourceKind::Pdf => None,
     });
     let title = title.or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()));
     Ok(LoadedDocument {
@@ -52,6 +68,34 @@ pub fn load(path: &Path, kind: SourceKind, bytes: &[u8]) -> Result<LoadedDocumen
         title,
         acl_groups: front.acl_groups,
         body: body.to_owned(),
+        pdf: None,
+    })
+}
+
+/// PDFs declare no groups of their own; see [`crate::acl`].
+fn load_pdf(path: &Path, bytes: &[u8]) -> Result<LoadedDocument, IngestError> {
+    let text = pdf::extract(bytes).map_err(|reason| IngestError::Pdf {
+        path: path.display().to_string(),
+        reason,
+    })?;
+    if text.empty_pages > 0 {
+        tracing::warn!(
+            path = %path.display(),
+            pages = text.empty_pages,
+            "some PDF pages have no extractable text"
+        );
+    }
+    Ok(LoadedDocument {
+        kind: SourceKind::Pdf,
+        title: text
+            .title
+            .or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned())),
+        acl_groups: None,
+        body: text.body,
+        pdf: Some(PdfLayout {
+            pages: text.pages,
+            headings: text.headings,
+        }),
     })
 }
 
@@ -209,6 +253,10 @@ secret notes",
             SourceKind::from_path(Path::new("a.txt")),
             Some(SourceKind::PlainText)
         );
-        assert_eq!(SourceKind::from_path(Path::new("a.pdf")), None);
+        assert_eq!(
+            SourceKind::from_path(Path::new("a.PDF")),
+            Some(SourceKind::Pdf)
+        );
+        assert_eq!(SourceKind::from_path(Path::new("a.docx")), None);
     }
 }

@@ -74,11 +74,12 @@ impl Neo4jStore {
         for (chunk, graph) in chunks {
             let id = chunk.id.to_string();
             let page = chunk.meta.page.map_or(-1, i64::from);
+            let page_end = chunk.meta.page_end.map_or(-1, i64::from);
             txn.run(
                 query(
                     "MERGE (c:Chunk {id: $id}) SET c.doc_id = $doc, c.source = $source, \
                      c.title = $title, c.section = $section, c.page = $page, c.text = $text, \
-                     c.acl_groups = $groups",
+                     c.page_end = $page_end, c.acl_groups = $groups",
                 )
                 .param("id", id.as_str())
                 .param("doc", chunk.doc_id.to_string())
@@ -86,6 +87,7 @@ impl Neo4jStore {
                 .param("title", chunk.meta.title.clone().unwrap_or_default())
                 .param("section", chunk.meta.section.clone().unwrap_or_default())
                 .param("page", page)
+                .param("page_end", page_end)
                 .param("text", chunk.text.as_str())
                 .param("groups", chunk.meta.acl_groups.clone()),
             )
@@ -260,7 +262,7 @@ impl Neo4jStore {
              MATCH (c:Chunk)-[:MENTIONS]->(e) \
              WHERE ANY(g IN c.acl_groups WHERE g IN $groups) \
              RETURN sk, hops, c.id AS id, c.doc_id AS doc_id, c.source AS source, \
-                    c.title AS title, c.section AS section, c.page AS page, c.text AS text \
+                    c.title AS title, c.section AS section, c.page AS page, c.page_end AS page_end, c.text AS text \
              LIMIT 3000"
         );
         let mut rows = self
@@ -308,6 +310,11 @@ fn hit_from_row(row: &neo4rs::Row, chunk_id: ChunkId) -> Hit {
         .ok()
         .filter(|p| *p >= 0)
         .map(|p| p as u32);
+    let page_end = row
+        .get::<i64>("page_end")
+        .ok()
+        .filter(|p| *p >= 0)
+        .map(|p| p as u32);
     let doc_id = opt("doc_id")
         .and_then(|d| DocumentId::parse(&d))
         .unwrap_or_else(|| DocumentId::from_source(&opt("source").unwrap_or_default()));
@@ -318,6 +325,7 @@ fn hit_from_row(row: &neo4rs::Row, chunk_id: ChunkId) -> Hit {
         title: opt("title"),
         section: opt("section"),
         page,
+        page_end,
         text: opt("text").unwrap_or_default(),
         score: 0.0,
     }

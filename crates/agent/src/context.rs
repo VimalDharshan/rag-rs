@@ -99,6 +99,9 @@ impl Context {
             if let Some(section) = &hit.section {
                 let _ = write!(block, " section=\"{}\"", escape_attr(section));
             }
+            if let Some(pages) = hit.page_label() {
+                let _ = write!(block, " pages=\"{pages}\"");
+            }
             let _ = write!(block, ">\n{text}\n</source>\n");
             self.sources.push(source.clone());
             added.push(source);
@@ -139,6 +142,7 @@ mod tests {
             title: None,
             section: Some("Intro \"q\"".into()),
             page: None,
+            page_end: None,
             text: text.into(),
             score: 1.0,
         }

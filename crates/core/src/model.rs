@@ -20,8 +20,11 @@ pub struct Document {
 pub struct ChunkMeta {
     pub source: String,
     pub title: Option<String>,
-    /// 1-based page number for paginated formats; `None` for Markdown and text.
+    /// 1-based first page for paginated formats; `None` for Markdown and text.
     pub page: Option<u32>,
+    /// Last page the chunk touches; equal to `page` when it fits on one.
+    #[serde(default)]
+    pub page_end: Option<u32>,
     /// Heading path such as `Install > Windows`.
     pub section: Option<String>,
     pub acl_groups: Vec<String>,
@@ -62,11 +65,22 @@ pub struct Hit {
     pub title: Option<String>,
     pub section: Option<String>,
     pub page: Option<u32>,
+    #[serde(default)]
+    pub page_end: Option<u32>,
     pub text: String,
     pub score: f32,
 }
 
 impl Hit {
+    /// "12" or "12-13" for paginated sources.
+    pub fn page_label(&self) -> Option<String> {
+        let first = self.page?;
+        Some(match self.page_end {
+            Some(last) if last > first => format!("{first}-{last}"),
+            _ => first.to_string(),
+        })
+    }
+
     pub fn citation(&self) -> Citation {
         Citation {
             chunk_id: self.chunk_id,
@@ -74,6 +88,7 @@ impl Hit {
             source: self.source.clone(),
             section: self.section.clone(),
             page: self.page,
+            page_end: self.page_end,
         }
     }
 }
@@ -86,6 +101,8 @@ pub struct Citation {
     pub source: String,
     pub section: Option<String>,
     pub page: Option<u32>,
+    #[serde(default)]
+    pub page_end: Option<u32>,
 }
 
 #[cfg(test)]
@@ -101,6 +118,7 @@ mod tests {
             source: "a.md".into(),
             section: Some("Intro".into()),
             page: None,
+            page_end: None,
         };
         let json = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Citation>(&json).unwrap(), c);

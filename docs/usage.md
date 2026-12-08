@@ -21,6 +21,14 @@ The commands and the HTTP API in full. The README has the short version.
 - `--prune` removes documents whose files disappeared, `--force` re-indexes everything,
   `--reset` wipes both indexes first.
 
+PDF files are read too (text only, no OCR). Section labels come from the PDF's bookmarks, or
+`page N` without them, and every chunk records its pages. Scanned, password-protected and broken
+PDFs are skipped and listed in the ingest summary. PDFs carry no `acl:` front matter, so groups
+come from, in order: `<file>.pdf.acl`; a `.acl` file in the folder or a parent up to the ingest
+root; the `--acl-group` flag. With none of these a PDF is visible to nobody. An `.acl` file lists
+group names separated by commas or lines. See `eval/pdf_comparison.md` for what is lost compared
+with Markdown, and the known problems.
+
 `rag-rs status` shows document and chunk counts in the manifest, tantivy and Qdrant.
 
 `rag-rs search "question" --group engineering` searches as a user with the given groups. The

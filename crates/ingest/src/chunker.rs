@@ -155,10 +155,18 @@ impl Chunker {
     ) -> Vec<Chunk> {
         let markdown = doc.kind == SourceKind::Markdown;
         let structured = !matches!(self.splitters, Splitters::Window { .. });
-        let headings = if markdown && structured {
-            headings(&doc.body)
-        } else {
-            Vec::new()
+        let headings = match &doc.pdf {
+            _ if !structured => Vec::new(),
+            Some(layout) => layout
+                .headings
+                .iter()
+                .map(|(offset, path)| Heading {
+                    offset: *offset,
+                    path: path.clone(),
+                })
+                .collect(),
+            None if markdown => headings(&doc.body),
+            None => Vec::new(),
         };
         let body = doc.body.as_str();
         let pieces: Vec<(usize, &str)> = match (&self.splitters, markdown) {
@@ -200,6 +208,16 @@ impl Chunker {
                 .take_while(|h| h.offset <= probe)
                 .last()
                 .map(|h| h.path.clone());
+            let page_of = |at: usize| {
+                let layout = doc.pdf.as_ref()?;
+                let after = layout.pages.partition_point(|(start, _)| *start <= at);
+                layout.pages.get(after.checked_sub(1)?).map(|(_, n)| *n)
+            };
+            let page = page_of(offset);
+            let page_end = page_of(end.saturating_sub(1));
+            // A PDF without a usable outline is still labelled by where the text is.
+            let section =
+                section.or_else(|| page.filter(|_| structured).map(|n| format!("page {n}")));
             chunks.push(Chunk {
                 id: ChunkId::new(doc_id, index),
                 doc_id,
@@ -208,7 +226,8 @@ impl Chunker {
                 meta: ChunkMeta {
                     source: source.to_owned(),
                     title: doc.title.clone(),
-                    page: None,
+                    page,
+                    page_end,
                     section,
                     acl_groups: acl_groups.to_vec(),
                     content_hash: content_hash.to_owned(),

@@ -69,7 +69,8 @@ of anything wider. No prebuilt image is published. The Dockerfile builds (227 MB
 
 ## What it does
 
-- **Ingest**: Markdown and text with front-matter ACL groups, token-based chunking, local ONNX
+- **Ingest**: Markdown, text and PDF (no OCR) with ACL groups, token-based
+  chunking, local ONNX
   embeddings, Qdrant plus tantivy, incremental by content hash.
 - **Retrieve**: `vector`, `bm25`, `hybrid`, `hybrid+rerank`, and an optional `hybrid+graph`.
   Groups go into the index query itself; a caller with no groups gets nothing.
@@ -162,6 +163,7 @@ Each is a short record with the reasoning and the limits:
 5. [Workflow with a bounded tool loop](docs/adr/0005-workflow-with-a-bounded-tool-loop.md)
 6. [Authentication, limits and observability](docs/adr/0006-authentication-limits-and-observability.md)
 7. [Graph retrieval (a negative result)](docs/adr/0007-graph-retrieval.md)
+8. [PDF extraction](docs/adr/0008-pdf-extraction.md)
 
 ## Configuration
 
@@ -233,7 +235,7 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
   against a mock. The graph did not help.
 - **Not production security.** API keys only, no TLS, no key rotation; prompt injection is
   mitigated, not solved.
-- **Narrow scope.** Markdown and text only, English BM25, no conversation memory, one ingest at a
+- **Narrow scope.** Markdown, text and simple PDF (no OCR; real-world PDFs untested), English BM25, no conversation memory, one ingest at a
   time, and the optional graph can go stale if only `ingest` is re-run.
 
 ## Development

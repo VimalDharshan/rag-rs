@@ -31,8 +31,9 @@ enum Command {
     Ingest {
         /// Folder or file to index.
         path: PathBuf,
-        /// ACL group for documents without an `acl:` front matter entry. Repeatable.
-        #[arg(long = "acl-group", default_value = "public")]
+        /// ACL group for documents without an `acl:` front matter entry. Repeatable. Text and
+        /// Markdown default to `public`; PDFs have no default and need this or an `.acl` file.
+        #[arg(long = "acl-group")]
         acl_groups: Vec<String>,
         /// Re-index every document even if unchanged.
         #[arg(long)]
@@ -106,7 +107,8 @@ enum GraphAction {
     /// Extract entities and relations with the configured model and store them in Neo4j.
     Build {
         path: PathBuf,
-        #[arg(long = "acl-group", default_value = "public")]
+        /// As for `ingest`: text defaults to `public`, PDFs have no default.
+        #[arg(long = "acl-group")]
         acl_groups: Vec<String>,
         /// Build at most this many documents (the rest are left for a later run).
         #[arg(long)]
@@ -251,7 +253,12 @@ async fn ingest(
         manifest_path,
     };
     let opts = IngestOptions {
-        default_acl_groups: acl_groups,
+        default_acl_groups: if acl_groups.is_empty() {
+            vec!["public".to_owned()]
+        } else {
+            acl_groups.clone()
+        },
+        pdf_acl_groups: acl_groups,
         force,
         prune,
     };
@@ -270,6 +277,18 @@ async fn ingest(
         report.unsupported,
         report.chunks_written
     );
+    if !report.skipped.is_empty() {
+        println!("skipped {} PDF(s):", report.skipped.len());
+        for (source, reason) in &report.skipped {
+            println!("  {source}: {reason}");
+        }
+    }
+    if report.without_groups > 0 {
+        println!(
+            "{} document(s) have no access groups and are visible to nobody (add an .acl file or --acl-group)",
+            report.without_groups
+        );
+    }
     if report.is_noop() {
         println!("nothing to do");
     }
@@ -373,10 +392,13 @@ async fn search(
         let snippet: String = h.text.split_whitespace().collect::<Vec<_>>().join(" ");
         let snippet: String = snippet.chars().take(160).collect();
         println!(
-            "{}. [{:.4}] {} {}\n   {}",
+            "{}. [{:.4}] {}{} {}\n   {}",
             i + 1,
             h.score,
             h.source,
+            h.page_label()
+                .map(|p| format!(" p.{p}"))
+                .unwrap_or_default(),
             h.section
                 .as_deref()
                 .map(|s| format!("({s})"))

@@ -1,9 +1,11 @@
 //! Ingestion: load files, split them into overlapping chunks, embed, and write to the vector
 //! and keyword indexes, skipping documents whose content has not changed.
 
+pub mod acl;
 pub mod chunker;
 pub mod loader;
 pub mod manifest;
+pub mod pdf;
 pub mod pipeline;
 
 pub use chunker::Chunker;
@@ -19,6 +21,8 @@ pub enum IngestError {
         #[source]
         source: std::io::Error,
     },
+    #[error("{path}: {reason}")]
+    Pdf { path: String, reason: pdf::PdfSkip },
     #[error("{path} is not valid UTF-8")]
     NotUtf8 { path: String },
     #[error("invalid chunk configuration: {0}")]

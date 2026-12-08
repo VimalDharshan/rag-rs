@@ -22,6 +22,7 @@ fn hit(source: &str, text: &str) -> Hit {
         title: None,
         section: None,
         page: None,
+        page_end: None,
         text: text.into(),
         score: 1.0,
     }

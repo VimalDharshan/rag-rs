@@ -147,8 +147,12 @@ impl KeywordWriter for TantivyWriter {
             if let Some(section) = &chunk.meta.section {
                 doc.add_text(f.section, section);
             }
+            // The page field holds the first and, if different, the last page.
             if let Some(page) = chunk.meta.page {
                 doc.add_u64(f.page, u64::from(page));
+                if let Some(end) = chunk.meta.page_end.filter(|end| *end != page) {
+                    doc.add_u64(f.page, u64::from(end));
+                }
             }
             for group in &chunk.meta.acl_groups {
                 doc.add_text(f.acl_groups, group);
@@ -241,6 +245,7 @@ mod tests {
                 source: "a.md".into(),
                 title: Some("A".into()),
                 page: None,
+                page_end: None,
                 section: Some("Intro".into()),
                 acl_groups: vec!["public".into(), "staff".into()],
                 content_hash: "h".into(),

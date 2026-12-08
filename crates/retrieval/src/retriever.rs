@@ -203,6 +203,7 @@ mod tests {
             title: None,
             section: None,
             page: None,
+            page_end: None,
             text: text.into(),
             score: 0.0,
         }
