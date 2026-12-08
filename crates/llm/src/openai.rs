@@ -89,9 +89,13 @@ fn message_json(m: &Message) -> Value {
                     .tool_calls
                     .iter()
                     .map(|c| {
-                        json!({"id": c.id, "type": "function", "function": {
+                        let mut call = json!({"id": c.id, "type": "function", "function": {
                             "name": c.name, "arguments": c.arguments.to_string()
-                        }})
+                        }});
+                        if let Some(extra) = &c.extra {
+                            call["extra_content"] = extra.clone();
+                        }
+                        call
                     })
                     .collect();
             }
@@ -132,6 +136,7 @@ struct ToolFragment {
     index: usize,
     id: Option<String>,
     function: Option<FunctionFragment>,
+    extra_content: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -154,6 +159,7 @@ struct PendingCall {
     id: Option<String>,
     name: String,
     arguments: String,
+    extra: Option<Value>,
 }
 
 fn finish_reason(s: &str) -> FinishReason {
@@ -222,6 +228,9 @@ impl Provider for OpenAiCompatible {
                             if let Some(id) = frag.id.filter(|i| !i.is_empty()) {
                                 call.id = Some(id);
                             }
+                            if let Some(extra) = frag.extra_content {
+                                call.extra = Some(extra);
+                            }
                             if let Some(f) = frag.function {
                                 if let Some(n) = f.name {
                                     call.name.push_str(&n);
@@ -270,5 +279,6 @@ fn into_tool_call(call: PendingCall, ordinal: usize) -> ToolCall {
         id: call.id.unwrap_or_else(|| format!("call_{ordinal}")),
         name: call.name,
         arguments,
+        extra: call.extra,
     }
 }

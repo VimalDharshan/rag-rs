@@ -110,6 +110,7 @@ fn tool(id: &str, name: &str, args: serde_json::Value) -> Event {
         id: id.into(),
         name: name.into(),
         arguments: args,
+        extra: None,
     })
 }
 

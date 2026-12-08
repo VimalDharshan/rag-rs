@@ -168,6 +168,7 @@ async fn openai_serialises_tool_results_for_the_next_turn() {
         id: "call_1".into(),
         name: "search_documents".into(),
         arguments: json!({"query": "x"}),
+        extra: Some(json!({"google": {"thought_signature": "sig"}})),
     };
     let mut req = request();
     req.messages
@@ -184,9 +185,35 @@ async fn openai_serialises_tool_results_for_the_next_turn() {
         assistant["tool_calls"][0]["function"]["arguments"],
         "{\"query\":\"x\"}"
     );
+    // Gemini rejects the follow-up unless its signature comes back on the call.
+    assert_eq!(
+        assistant["tool_calls"][0]["extra_content"]["google"]["thought_signature"],
+        "sig"
+    );
     let tool = &body["messages"][3];
     assert_eq!(tool["role"], "tool");
     assert_eq!(tool["tool_call_id"], "call_1");
+}
+
+#[tokio::test]
+async fn openai_keeps_extra_content_of_a_streamed_tool_call() {
+    let reply = "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"c\",\"type\":\"function\",\"extra_content\":{\"google\":{\"thought_signature\":\"sig\"}},\"function\":{\"name\":\"t\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"stop\"}]}
+
+data: [DONE]
+
+";
+    let url =
+        spawn(Router::new().route("/chat/completions", post(move || async move { sse(reply) })))
+            .await;
+    let p = OpenAiCompatible::new("hosted", &url, None, "m").unwrap();
+    let events = collect(p.stream(request()).await.unwrap()).await.unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, rag_llm::Event::ToolCall(c)
+            if c.extra == Some(json!({"google": {"thought_signature": "sig"}})))),
+        "{events:?}"
+    );
 }
 
 #[tokio::test]
@@ -283,6 +310,7 @@ async fn ollama_request_uses_native_shape() {
         id: "call_1".into(),
         name: "t".into(),
         arguments: json!({"a": 1}),
+        extra: None,
     };
     let mut req = request();
     req.messages

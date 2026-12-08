@@ -78,6 +78,10 @@ pub struct ToolCall {
     pub id: String,
     pub name: String,
     pub arguments: serde_json::Value,
+    /// Opaque data the server attached to the call and expects back with it. Gemini 3 puts a
+    /// thought signature here and rejects the follow-up request without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

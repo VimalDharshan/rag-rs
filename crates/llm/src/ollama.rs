@@ -149,6 +149,7 @@ impl Provider for Ollama {
                                 id: format!("call_{ordinal}"),
                                 name: call.function.name,
                                 arguments: call.function.arguments,
+                                extra: None,
                             });
                         }
                     }
