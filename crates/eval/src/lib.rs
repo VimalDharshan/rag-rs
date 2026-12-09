@@ -4,6 +4,7 @@ pub mod golden;
 pub mod metrics;
 pub mod report;
 pub mod runner;
+pub mod significance;
 
 pub use golden::GoldenQuestion;
 pub use metrics::{ModeMetrics, MultiHopMetrics, QuestionOutcome};

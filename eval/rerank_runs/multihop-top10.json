@@ -1,0 +1,1403 @@
+{
+  "environment": {
+    "date_utc": "2026-12-08 14:12",
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu": "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+    "logical_cores": 8,
+    "embed_model": "fastembed:BGESmallENV15",
+    "rerank_model": "fastembed-rerank:JINARerankerV1TurboEn",
+    "chunking": "tokens:256:32",
+    "candidates": 50,
+    "rerank_top": 10,
+    "rrf_k": 60.0,
+    "documents": 120,
+    "chunks": 1735,
+    "questions": 20,
+    "rag_rs_version": "0.2.0"
+  },
+  "modes": [
+    {
+      "mode": "vector",
+      "questions": 20,
+      "answerable": 20,
+      "hit_at": [
+        [
+          1,
+          1.0
+        ],
+        [
+          3,
+          1.0
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 1.0,
+      "multihop": {
+        "questions": 20,
+        "all_at_5": 0.65,
+        "all_at_10": 0.65,
+        "coverage_at_5": 0.825,
+        "coverage_at_10": 0.825
+      },
+      "leaks": 0,
+      "mean_latency_ms": 58.23131000000001,
+      "p95_latency_ms": 68.0957
+    },
+    {
+      "mode": "bm25",
+      "questions": 20,
+      "answerable": 20,
+      "hit_at": [
+        [
+          1,
+          0.85
+        ],
+        [
+          3,
+          1.0
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 0.9083333333333334,
+      "multihop": {
+        "questions": 20,
+        "all_at_5": 0.45,
+        "all_at_10": 0.45,
+        "coverage_at_5": 0.725,
+        "coverage_at_10": 0.725
+      },
+      "leaks": 0,
+      "mean_latency_ms": 0.8429200000000001,
+      "p95_latency_ms": 1.0919
+    },
+    {
+      "mode": "hybrid",
+      "questions": 20,
+      "answerable": 20,
+      "hit_at": [
+        [
+          1,
+          0.95
+        ],
+        [
+          3,
+          1.0
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 0.975,
+      "multihop": {
+        "questions": 20,
+        "all_at_5": 0.6,
+        "all_at_10": 0.6,
+        "coverage_at_5": 0.8,
+        "coverage_at_10": 0.8
+      },
+      "leaks": 0,
+      "mean_latency_ms": 63.483285,
+      "p95_latency_ms": 68.55369999999999
+    },
+    {
+      "mode": "hybrid+rerank",
+      "questions": 20,
+      "answerable": 20,
+      "hit_at": [
+        [
+          1,
+          0.95
+        ],
+        [
+          3,
+          1.0
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 0.975,
+      "multihop": {
+        "questions": 20,
+        "all_at_5": 0.6,
+        "all_at_10": 0.6,
+        "coverage_at_5": 0.8,
+        "coverage_at_10": 0.8
+      },
+      "leaks": 0,
+      "mean_latency_ms": 631.896475,
+      "p95_latency_ms": 792.7659
+    },
+    {
+      "mode": "hybrid+auto",
+      "questions": 20,
+      "answerable": 20,
+      "hit_at": [
+        [
+          1,
+          1.0
+        ],
+        [
+          3,
+          1.0
+        ],
+        [
+          5,
+          1.0
+        ],
+        [
+          10,
+          1.0
+        ]
+      ],
+      "mrr_at_10": 1.0,
+      "multihop": {
+        "questions": 20,
+        "all_at_5": 0.6,
+        "all_at_10": 0.6,
+        "coverage_at_5": 0.8,
+        "coverage_at_10": 0.8
+      },
+      "leaks": 0,
+      "mean_latency_ms": 316.56316499999997,
+      "p95_latency_ms": 790.5356
+    }
+  ],
+  "outcomes": {
+    "bm25": [
+      {
+        "id": "mh01",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          4
+        ],
+        "leaked": 0,
+        "latency_ms": 0.9794
+      },
+      {
+        "id": "mh02",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 0.9354
+      },
+      {
+        "id": "mh03",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 3,
+        "required_ranks": [
+          3,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.8706
+      },
+      {
+        "id": "mh04",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.8355
+      },
+      {
+        "id": "mh05",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.8701
+      },
+      {
+        "id": "mh06",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.6825
+      },
+      {
+        "id": "mh07",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          3,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.6911
+      },
+      {
+        "id": "mh08",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 0.6908
+      },
+      {
+        "id": "mh09",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7787999999999999
+      },
+      {
+        "id": "mh10",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7387
+      },
+      {
+        "id": "mh11",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7102999999999999
+      },
+      {
+        "id": "mh12",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7231
+      },
+      {
+        "id": "mh13",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7557
+      },
+      {
+        "id": "mh14",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 3,
+        "required_ranks": [
+          null,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 0.8352
+      },
+      {
+        "id": "mh15",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "required_ranks": [
+          2,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 0.9562
+      },
+      {
+        "id": "mh16",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 1.0262
+      },
+      {
+        "id": "mh17",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 1.0919
+      },
+      {
+        "id": "mh18",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 1.1189
+      },
+      {
+        "id": "mh19",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7761
+      },
+      {
+        "id": "mh20",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 0.7919
+      }
+    ],
+    "hybrid": [
+      {
+        "id": "mh01",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 61.3258
+      },
+      {
+        "id": "mh02",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 62.7469
+      },
+      {
+        "id": "mh03",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.430499999999995
+      },
+      {
+        "id": "mh04",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 66.0172
+      },
+      {
+        "id": "mh05",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 62.267
+      },
+      {
+        "id": "mh06",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.1659
+      },
+      {
+        "id": "mh07",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "required_ranks": [
+          2,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 62.355399999999996
+      },
+      {
+        "id": "mh08",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 56.5965
+      },
+      {
+        "id": "mh09",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 68.55369999999999
+      },
+      {
+        "id": "mh10",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 63.8542
+      },
+      {
+        "id": "mh11",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 76.7072
+      },
+      {
+        "id": "mh12",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 63.6413
+      },
+      {
+        "id": "mh13",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 60.3853
+      },
+      {
+        "id": "mh14",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 64.8234
+      },
+      {
+        "id": "mh15",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 64.5699
+      },
+      {
+        "id": "mh16",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 63.5126
+      },
+      {
+        "id": "mh17",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 67.6881
+      },
+      {
+        "id": "mh18",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 58.611999999999995
+      },
+      {
+        "id": "mh19",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          3,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 60.8971
+      },
+      {
+        "id": "mh20",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 64.5157
+      }
+    ],
+    "hybrid+auto": [
+      {
+        "id": "mh01",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          4,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 782.7717
+      },
+      {
+        "id": "mh02",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 81.1595
+      },
+      {
+        "id": "mh03",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 814.3546
+      },
+      {
+        "id": "mh04",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 790.5356
+      },
+      {
+        "id": "mh05",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 72.84830000000001
+      },
+      {
+        "id": "mh06",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 62.4754
+      },
+      {
+        "id": "mh07",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 652.0519
+      },
+      {
+        "id": "mh08",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 776.3844
+      },
+      {
+        "id": "mh09",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 63.9228
+      },
+      {
+        "id": "mh10",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 58.7652
+      },
+      {
+        "id": "mh11",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 60.0822
+      },
+      {
+        "id": "mh12",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 546.4667
+      },
+      {
+        "id": "mh13",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 62.1177
+      },
+      {
+        "id": "mh14",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 598.9573
+      },
+      {
+        "id": "mh15",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 596.3788
+      },
+      {
+        "id": "mh16",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 63.74920000000001
+      },
+      {
+        "id": "mh17",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.687
+      },
+      {
+        "id": "mh18",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 63.9507
+      },
+      {
+        "id": "mh19",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          3,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 63.4643
+      },
+      {
+        "id": "mh20",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.14
+      }
+    ],
+    "hybrid+rerank": [
+      {
+        "id": "mh01",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          4,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 745.7393
+      },
+      {
+        "id": "mh02",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 496.1239
+      },
+      {
+        "id": "mh03",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 510.5327
+      },
+      {
+        "id": "mh04",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 523.6975
+      },
+      {
+        "id": "mh05",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 517.2763
+      },
+      {
+        "id": "mh06",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 541.5205
+      },
+      {
+        "id": "mh07",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 487.9321
+      },
+      {
+        "id": "mh08",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 615.305
+      },
+      {
+        "id": "mh09",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 519.5003
+      },
+      {
+        "id": "mh10",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 580.863
+      },
+      {
+        "id": "mh11",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 792.7659
+      },
+      {
+        "id": "mh12",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 601.8708
+      },
+      {
+        "id": "mh13",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 752.2641
+      },
+      {
+        "id": "mh14",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 622.779
+      },
+      {
+        "id": "mh15",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 616.2382
+      },
+      {
+        "id": "mh16",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 621.0736999999999
+      },
+      {
+        "id": "mh17",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 970.909
+      },
+      {
+        "id": "mh18",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 779.3701
+      },
+      {
+        "id": "mh19",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 2,
+        "required_ranks": [
+          3,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 642.3145000000001
+      },
+      {
+        "id": "mh20",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 699.8535999999999
+      }
+    ],
+    "vector": [
+      {
+        "id": "mh01",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          3,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 22.5006
+      },
+      {
+        "id": "mh02",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          5
+        ],
+        "leaked": 0,
+        "latency_ms": 26.7286
+      },
+      {
+        "id": "mh03",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 59.7376
+      },
+      {
+        "id": "mh04",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 68.0957
+      },
+      {
+        "id": "mh05",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 72.2343
+      },
+      {
+        "id": "mh06",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.216699999999996
+      },
+      {
+        "id": "mh07",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 60.337599999999995
+      },
+      {
+        "id": "mh08",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 59.926899999999996
+      },
+      {
+        "id": "mh09",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 64.096
+      },
+      {
+        "id": "mh10",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 58.5291
+      },
+      {
+        "id": "mh11",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          2,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 63.151799999999994
+      },
+      {
+        "id": "mh12",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 57.970099999999995
+      },
+      {
+        "id": "mh13",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          4
+        ],
+        "leaked": 0,
+        "latency_ms": 63.34760000000001
+      },
+      {
+        "id": "mh14",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          null,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 67.3693
+      },
+      {
+        "id": "mh15",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          3
+        ],
+        "leaked": 0,
+        "latency_ms": 60.9762
+      },
+      {
+        "id": "mh16",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 59.1746
+      },
+      {
+        "id": "mh17",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 59.8412
+      },
+      {
+        "id": "mh18",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          2
+        ],
+        "leaked": 0,
+        "latency_ms": 60.6947
+      },
+      {
+        "id": "mh19",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          3,
+          1
+        ],
+        "leaked": 0,
+        "latency_ms": 59.309099999999994
+      },
+      {
+        "id": "mh20",
+        "category": "multihop",
+        "answerable": true,
+        "first_relevant_rank": 1,
+        "required_ranks": [
+          1,
+          null
+        ],
+        "leaked": 0,
+        "latency_ms": 60.3885
+      }
+    ]
+  }
+}

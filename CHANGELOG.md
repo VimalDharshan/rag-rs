@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `significance` command and `eval/significance.md`: paired bootstrap intervals and exact sign
+  tests over the stored per-question results, and which of the retrieval claims survive them.
 - `eval --rerank-top` sets how many candidates the reranker scores. Results for 5, 10 and 20, and
   how often `hybrid+auto` reranks, are in `eval/rerank_candidates.md`. The default stays 20.
 - Embedding cache: a changed document is re-chunked, but only new chunk texts are embedded. The

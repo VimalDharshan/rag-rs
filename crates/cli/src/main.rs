@@ -2,6 +2,7 @@ mod answers;
 #[cfg(feature = "graph")]
 mod graph_cmd;
 mod safety;
+mod significance;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rag_agent::{Agent, AgentConfig, RetrieverSearch, Search, SearchError};
@@ -110,6 +111,11 @@ enum Command {
     Keys {
         #[command(subcommand)]
         action: KeyAction,
+    },
+    /// Test which retrieval claims survive a paired significance test, from stored results.
+    Significance {
+        #[arg(long, default_value = "eval/significance.md")]
+        out: PathBuf,
     },
     /// Run the golden questions through every retrieval mode and write a report.
     Eval {
@@ -234,6 +240,7 @@ async fn main() -> Result<()> {
         },
         Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
+        Command::Significance { out } => significance::run(&out),
         Command::Eval {
             golden,
             out,

@@ -123,7 +123,9 @@ used for permission tests, and three adversarial documents that no question can 
 `hybrid+graph` needs the optional graph (below). Numbers are from 2026-12-07. The quality columns for the
 four non-graph modes match the 0.1.0 report; `hybrid+graph` MRR@10 moved from 0.850 to 0.859
 (repeatable on rerun, cause not identified). Latencies vary between runs. A comparison of two
-chunking strategies is in `eval/chunking_comparison.md`.
+chunking strategies is in `eval/chunking_comparison.md`. Which of these differences survive a
+paired significance test is in [eval/significance.md](eval/significance.md): none of the 13
+comparisons made there clears both the bootstrap interval and the sign test.
 
 Measured on one Windows machine (8 logical cores, CPU only), Qdrant in Docker, model
 `BGESmallENV15`, reranker `JINARerankerV1TurboEn`, chunks of 256 tokens with 32 overlap.

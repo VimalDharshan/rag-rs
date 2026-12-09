@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Cut-offs reported for hit rate.
 pub const HIT_KS: [usize; 4] = [1, 3, 5, 10];
@@ -6,7 +6,7 @@ pub const HIT_KS: [usize; 4] = [1, 3, 5, 10];
 pub const MRR_CUTOFF: usize = 10;
 
 /// What one question produced in one mode.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuestionOutcome {
     pub id: String,
     pub category: Option<String>,
