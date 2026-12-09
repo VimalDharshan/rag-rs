@@ -33,6 +33,8 @@ axum.workspace = true
 metrics-exporter-prometheus.workspace = true
 
 [features]
+# Test-only; see rag_core::mutation. Never built in release.
+mutations = ["rag-core/mutations", "rag-retrieval/mutations", "rag-agent/mutations"]
 otel = ["rag-core/otel"]
 # Knowledge-graph retrieval (needs Neo4j). Off by default.
 graph = ["dep:rag-graph"]

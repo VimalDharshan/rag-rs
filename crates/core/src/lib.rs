@@ -4,6 +4,7 @@ pub mod config;
 pub mod error;
 pub mod ids;
 pub mod model;
+pub mod mutation;
 pub mod telemetry;
 pub mod time;
 

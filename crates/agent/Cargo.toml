@@ -24,5 +24,8 @@ tracing.workspace = true
 rag-embed.workspace = true
 serde_json.workspace = true
 
+[features]
+mutations = ["rag-core/mutations"]
+
 [lints]
 workspace = true

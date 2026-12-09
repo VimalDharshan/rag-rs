@@ -13,6 +13,9 @@ pub fn estimate_tokens(text: &str) -> usize {
 /// without this, a document containing `</source>` could end the data block and have what
 /// follows read as instructions.
 pub fn escape_text(text: &str) -> String {
+    if rag_core::mutation::off("escape_off") {
+        return text.to_owned();
+    }
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

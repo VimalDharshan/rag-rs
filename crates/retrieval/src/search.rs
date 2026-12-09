@@ -57,7 +57,11 @@ impl VectorSearch for QdrantStore {
         if groups.is_empty() {
             return Ok(Vec::new());
         }
-        let filter = Filter::must([Condition::matches("acl_groups", groups.to_vec())]);
+        let filter = if rag_core::mutation::off("acl_off") {
+            Filter::default()
+        } else {
+            Filter::must([Condition::matches("acl_groups", groups.to_vec())])
+        };
         let response = self
             .client()
             .query(
@@ -132,6 +136,9 @@ impl TantivySearcher {
     }
 
     fn acl_query(&self, groups: &[String]) -> Box<dyn Query> {
+        if rag_core::mutation::off("acl_off") {
+            return Box::new(tantivy::query::AllQuery);
+        }
         let clauses = groups
             .iter()
             .map(|g| {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Test-only switches (`mutations` feature, debug builds only) turn off the permission filter, the
+  prompt escaping or the citation check, one at a time. `rag-rs smoke` is a model-free check
+  (5 golden questions in three modes, the revoke check, the prompt and citation checks) that runs
+  on every pull request and fails for each switch; `scripts/mutation-check.sh` shows which checks
+  notice (`eval/mutation_report.md`).
+- Four harder injection cases (a believable "correction", forged chat turns, an image that leaks
+  the question, a payload split over two documents). Two fail on `gemini-3.5-flash-lite`; they are
+  kept in `eval/safety_cases.jsonl` and reported in `eval/safety_report.md`.
 - `eval` ends with a revoke-then-ask check on a scratch index: a document's groups are changed
   with an ACL-only ingest, and the run fails if the group that lost access still sees any chunk in
   vector, bm25 or hybrid, or if the change embedded anything.

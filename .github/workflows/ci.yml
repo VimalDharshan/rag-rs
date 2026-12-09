@@ -51,3 +51,47 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  smoke:
+    name: smoke set, and that it catches each switched-off defence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      qdrant:
+        image: qdrant/qdrant:v1.20.3
+        ports:
+          - 6333:6333
+          - 6334:6334
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: data/models
+          key: models-bge-small-${{ hashFiles('Cargo.lock') }}
+          restore-keys: models-bge-small-
+      # Debug build with the test-only switches. The feature refuses to compile in release.
+      - run: cargo build --locked -p rag-rs --features mutations
+        env:
+          RAGRS_RERANK_MODEL: none
+      - name: Wait for Qdrant
+        run: timeout 60 bash -c 'until curl -sf http://localhost:6333/readyz; do sleep 1; done'
+      - name: Ingest the small corpus the smoke set uses
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke-corpus"
+          cp -r eval/corpus/northwind eval/corpus/adversarial "$RUNNER_TEMP/smoke-corpus/"
+          ./target/debug/rag-rs ingest "$RUNNER_TEMP/smoke-corpus"
+        env:
+          RAGRS_RERANK_MODEL: none
+      - name: Smoke set, then each defence switched off in turn (each must fail)
+        run: |
+          start=$(date +%s)
+          SMOKE_ONLY=1 bash scripts/mutation-check.sh "$RUNNER_TEMP/mutation.md"
+          echo "smoke set and three mutated runs took $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/mutation.md" >> "$GITHUB_STEP_SUMMARY"
+          # Baseline must pass and every switched-off run must fail.
+          grep -q '^| none | passes' "$RUNNER_TEMP/mutation.md"
+          test "$(grep -c -E '^\| (acl_off|escape_off|citation_off) \| FAILS' "$RUNNER_TEMP/mutation.md")" = 3
+        env:
+          RAGRS_RERANK_MODEL: none

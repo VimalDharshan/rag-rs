@@ -22,5 +22,8 @@ tokio.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 
+[features]
+mutations = ["rag-core/mutations"]
+
 [lints]
 workspace = true

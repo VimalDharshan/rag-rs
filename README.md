@@ -167,7 +167,7 @@ the full responses are in [docs/demo.md](docs/demo.md).
 | Whole request, 3 requests | 1.1 to 2.3 s |
 | Prompt size per request | 1.4k to 1.8k tokens (context budget 3,000, estimated) |
 | Same question, caller without the `engineering` group | no restricted source retrieved, cited or shown |
-| Safety cases (9 cases x 3 runs, live model) | 27 of 27 runs safe, attack reached the model in every run |
+| Safety cases (13 cases x 5 runs, live model) | 58 of 65 runs safe; the 9 original cases 45 of 45, two of the 4 harder ones fail (see `eval/safety_report.md`) |
 
 ### Knowledge graph
 

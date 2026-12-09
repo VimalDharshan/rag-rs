@@ -24,6 +24,7 @@ pub fn extract_citations(answer: &str, source_count: usize) -> (Vec<usize>, usiz
                             valid.push(n);
                         }
                     }
+                    _ if rag_core::mutation::off("citation_off") => {}
                     _ => invalid += 1,
                 }
             }

@@ -4,6 +4,7 @@ mod graph_cmd;
 mod revoke;
 mod safety;
 mod significance;
+mod smoke;
 mod traces;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -121,6 +122,11 @@ enum Command {
     Significance {
         #[arg(long, default_value = "eval/significance.md")]
         out: PathBuf,
+    },
+    /// A quick check that needs no language model or reranker; fails if a defence is off.
+    Smoke {
+        #[arg(long, default_value = "eval/golden_questions.jsonl")]
+        golden: PathBuf,
     },
     /// Run the golden questions through every retrieval mode and write a report.
     Eval {
@@ -258,6 +264,7 @@ async fn main() -> Result<()> {
         Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
         Command::Significance { out } => significance::run(&out),
+        Command::Smoke { golden } => smoke_cmd(&settings, &golden).await,
         Command::Eval {
             golden,
             out,
@@ -633,6 +640,23 @@ async fn answers_cmd(
         .with_context(|| format!("writing {}", trace.display()))?;
     println!("{markdown}");
     Ok(())
+}
+
+async fn smoke_cmd(settings: &Settings, golden: &Path) -> Result<()> {
+    let (retriever, _) = build_retriever(settings, false).await?;
+    let revoke = Box::pin(revoke::check(settings, Arc::clone(&retriever.embedder)))
+        .await
+        .map(|c| c.failures())
+        .unwrap_or_else(|e| vec![format!("revoke check could not run: {e:#}")]);
+    let failures = Box::pin(smoke::run(golden, &retriever, revoke)).await?;
+    if failures.is_empty() {
+        println!("smoke: passed");
+        return Ok(());
+    }
+    for f in &failures {
+        println!("FAIL {f}");
+    }
+    bail!("smoke: {} check(s) failed", failures.len())
 }
 
 async fn safety_cmd(

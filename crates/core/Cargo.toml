@@ -23,6 +23,8 @@ opentelemetry-otlp = { workspace = true, optional = true }
 tracing-opentelemetry = { workspace = true, optional = true }
 
 [features]
+# Test-only: lets `RAGRS_MUTATE` switch a defence off. Refuses to build in release.
+mutations = []
 otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp", "dep:tracing-opentelemetry"]
 
 [dev-dependencies]
