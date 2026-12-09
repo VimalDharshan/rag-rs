@@ -1,3 +1,4 @@
+mod agreement;
 mod answers;
 #[cfg(feature = "graph")]
 mod graph_cmd;
@@ -121,6 +122,15 @@ enum Command {
     /// Test which retrieval claims survive a paired significance test, from stored results.
     Significance {
         #[arg(long, default_value = "eval/significance.md")]
+        out: PathBuf,
+    },
+    /// Compare the answer judge's verdicts with review labels from a sheet.
+    JudgeAgreement {
+        #[arg(long, default_value = "eval/runs10/labelling.csv")]
+        sheet: PathBuf,
+        #[arg(long, default_value = "eval/runs10/answer_report.md")]
+        report: PathBuf,
+        #[arg(long, default_value = "eval/runs10/judge_agreement.md")]
         out: PathBuf,
     },
     /// A quick check that needs no language model or reranker; fails if a defence is off.
@@ -264,6 +274,7 @@ async fn main() -> Result<()> {
         Command::Keys { action } => keys(&settings, action),
         Command::Serve { bind, mode } => serve(&settings, bind, mode).await,
         Command::Significance { out } => significance::run(&out),
+        Command::JudgeAgreement { sheet, report, out } => agreement::run(&sheet, &report, &out),
         Command::Smoke { golden } => smoke_cmd(&settings, &golden).await,
         Command::Eval {
             golden,

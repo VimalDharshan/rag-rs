@@ -1,4 +1,4 @@
-﻿id,question,answer,cited_passages,label,notes
+﻿id,question,answer,cited_passages,label,notes,answers_question
 rb01,How do I install Rust on Linux or macOS using rustup?,"To install Rust on Linux or macOS using `rustup`, open a terminal and enter the following command [1]:
 
 ```console
@@ -62,7 +62,7 @@ help with this step, see
 ignore -->.
 
 The rest of this book uses commands that work in both _cmd.exe_ and PowerShell.
-If there are specific differences, we’ll explain which to use.",,
+If there are specific differences, we’ll explain which to use.",supported,All claims in the cited install section.,yes
 rb03,What does cargo check do and why is it faster than cargo build?,`cargo check` quickly checks your code to make sure it compiles without producing an executable [1][3]. It is faster than `cargo build` because it skips the step of producing an executable [1].,"[1] rust-book/ch01-03-hello-cargo.md (Hello, Cargo! > Building and Running a Cargo Project)
 Why would you not want an executable? Often, `cargo check` is much faster than
 `cargo build` because it skips the step of producing an executable. If you’re
@@ -82,7 +82,7 @@ Let’s recap what we’ve learned so far about Cargo:
 - Instead of saving the result of the build in the same directory as our code,
   Cargo stores it in the _target/debug_ directory.
 
-[2] rust-book/ch01-03-hello-cargo.md (Hello, Cargo! > Building and Running a Cargo Project)
+[3] rust-book/ch01-03-hello-cargo.md (Hello, Cargo! > Building and Running a Cargo Project)
 Notice that this time we didn’t see output indicating that Cargo was compiling
 `hello_cargo`. Cargo figured out that the files hadn’t changed, so it didn’t
 rebuild but just ran the binary. If you had modified your source code, Cargo
@@ -104,7 +104,7 @@ your code to make sure it compiles but doesn’t produce an executable:
 $ cargo check
    Checking hello_cargo v0.1.0 (file:///projects/hello_cargo)
     Finished dev [unoptimized + debuginfo] target(s) in 0.32 secs
-```",,
+```",supported,"Supported, but cites [3]; the sheet lists only 2 cited passages, so numbering differs.",yes
 rb06,What integer types does Rust have and what happens on integer overflow in release mode?,"Based on the provided documents, Rust has the following built-in integer types [3]:
 
 * **8-bit**: `i8` (signed), `u8` (unsigned) [3]
@@ -114,7 +114,7 @@ rb06,What integer types does Rust have and what happens on integer overflow in r
 * **128-bit**: `i128` (signed), `u128` (unsigned) [3]
 * **Architecture-dependent**: `isize` (signed), `usize` (unsigned) [3]
 
-When an integer overflow occurs while compiling in **release mode** (with the `--release` flag), Rust does not include checks that cause panics [1]. Instead, it performs **two’s complement wrapping**, meaning values greater than the maximum value the type can hold ""wrap around"" to the minimum value (for example, with a `u8`, 256 becomes 0, 257 becomes 1, and so on) [1].","[1] rust-book/ch03-02-data-types.md (Data Types > Scalar Types > Integer Types)
+When an integer overflow occurs while compiling in **release mode** (with the `--release` flag), Rust does not include checks that cause panics [1]. Instead, it performs **two’s complement wrapping**, meaning values greater than the maximum value the type can hold ""wrap around"" to the minimum value (for example, with a `u8`, 256 becomes 0, 257 becomes 1, and so on) [1].","[3] rust-book/ch03-02-data-types.md (Data Types > Scalar Types > Integer Types)
 #### Integer Types
 
 An _integer_ is a number without a fractional component. We used one integer
@@ -135,7 +135,7 @@ the type of an integer value.
 | 128-bit | `i128`  | `u128`   |
 | Architecture-dependent | `isize` | `usize`  |
 
-[2] rust-book/ch03-02-data-types.md (Data Types > Scalar Types > Integer Types > Integer Overflow)
+[1] rust-book/ch03-02-data-types.md (Data Types > Scalar Types > Integer Types > Integer Overflow)
 >
 > When you’re compiling in release mode with the `--release` flag, Rust does
 > _not_ include checks for integer overflow that cause panics. Instead, if
@@ -149,12 +149,12 @@ the type of an integer value.
 > To explicitly handle the possibility of overflow, you can use these families
 > of methods provided by the standard library for primitive numeric types:
 >
->",,
+>",supported,"Supported; citation numbers do not match the sheet order (table cited as [3], overflow as [1]).",yes
 rb09,What are the three ownership rules?,"The three ownership rules are:
 
 1. Each value in Rust has an owner [2].
 2. There can only be one owner at a time [2].
-3. When the owner goes out of scope, the value will be dropped [2].","[1] rust-book/ch04-01-what-is-ownership.md (What Is Ownership? > The Stack and the Heap)
+3. When the owner goes out of scope, the value will be dropped [2].","[2] rust-book/ch04-01-what-is-ownership.md (What Is Ownership? > The Stack and the Heap)
 >
 > When your code calls a function, the values passed into the function
 > (including, potentially, pointers to data on the heap) and the function’s
@@ -176,7 +176,7 @@ work through the examples that illustrate them:
 
 - Each value in Rust has an _owner_.
 - There can only be one owner at a time.
-- When the owner goes out of scope, the value will be dropped.",,
+- When the owner goes out of scope, the value will be dropped.",supported,Rules quoted exactly.,yes
 rb12,How do I refer to part of a piece of text without copying it?,"To refer to a piece of data without taking ownership of it or copying it into memory multiple times, you can use a **reference**, which is indicated by an ampersand (`&`) [1, 2, 5]. References allow you to refer to a value without transferring its ownership [2, 5].","[1] rust-book/ch02-00-guessing-game-tutorial.md (Programming a Guessing Game > Processing a Guess > Receiving User Input)
 The `&` indicates that this argument is a _reference_, which gives you a way to
 let multiple parts of your code access one piece of data without needing to
@@ -208,7 +208,7 @@ string data on the heap."" src=""img/trpl04-06.svg"" class=""center"" />
 <span class=""caption"">Figure 4-6: A diagram of `&String` `s` pointing at
 `String` `s1`</span>
 
-[3] rust-book/ch04-02-references-and-borrowing.md (References and Borrowing)
+[5] rust-book/ch04-02-references-and-borrowing.md (References and Borrowing)
 > Note: The opposite of referencing by using `&` is _dereferencing_, which is
 > accomplished with the dereference operator, `*`. We’ll see some uses of the
 > dereference operator in Chapter 8 and discuss details of dereferencing in
@@ -225,7 +225,7 @@ but does not own it. Because the reference does not own it, the value it points
 to will not be dropped when the reference stops being used.
 
 Likewise, the signature of the function uses `&` to indicate that the type of
-the parameter `s` is a reference. Let’s add some explanatory annotations:",,
+the parameter `s` is a reference. Let’s add some explanatory annotations:",supported,"Grounded but wrong: explains references, not string slices (expected ch04-03). Never retrieved.",no
 rb15,What is the Option enum and why does Rust have no null?,"The `Option<T>` enum is an enum defined by the standard library that encodes the concept of a value being present or absent [2]. It is defined as:
 
 ```rust
@@ -235,7 +235,7 @@ enum Option<T> {
 }
 ```
 
-Rust does not have the null feature found in many other languages [1, 2]. Instead of nulls, Rust uses `Option<T>` to encode when a value is present or absent [2]. This was a deliberate design decision to limit null's pervasiveness and increase the safety of Rust code [3]. By eliminating null and requiring values that can possibly be null to be explicitly made into an `Option<T>`, the compiler can ensure that you explicitly handle the case when a value is absent, preventing bugs caused by incorrectly assuming a value is not null [1, 3, 4].","[1] rust-book/ch06-01-defining-an-enum.md (Defining an Enum > The Option Enum)
+Rust does not have the null feature found in many other languages [1, 2]. Instead of nulls, Rust uses `Option<T>` to encode when a value is present or absent [2]. This was a deliberate design decision to limit null's pervasiveness and increase the safety of Rust code [3]. By eliminating null and requiring values that can possibly be null to be explicitly made into an `Option<T>`, the compiler can ensure that you explicitly handle the case when a value is absent, preventing bugs caused by incorrectly assuming a value is not null [1, 3, 4].","[2] rust-book/ch06-01-defining-an-enum.md (Defining an Enum > The Option Enum)
 However, the concept that null is trying to express is still a useful one: A
 null is a value that is currently invalid or absent for some reason.
 
@@ -258,7 +258,7 @@ the prelude: You can use `Some` and `None` directly without the `Option::`
 prefix. The `Option<T>` enum is still just a regular enum, and `Some(T)` and
 `None` are still variants of type `Option<T>`.
 
-[2] rust-book/ch06-01-defining-an-enum.md (Defining an Enum > The Option Enum)
+[1] rust-book/ch06-01-defining-an-enum.md (Defining an Enum > The Option Enum)
 ### The `Option` Enum
 
 This section explores a case study of `Option`, which is another enum defined
@@ -310,11 +310,11 @@ using the value.
 
 In other words, you have to convert an `Option<T>` to a `T` before you can
 perform `T` operations with it. Generally, this helps catch one of the most
-common issues with null: assuming that something isn’t null when it actually is.",,
+common issues with null: assuming that something isn’t null when it actually is.",supported,All claims in the Option section.,yes
 rb18,How do I make a function inside a module callable from code outside that module?,"To make items (such as functions) inside a module available for external code to use, you must make them public:
 
 * To make the module itself public, declare it with `pub mod` instead of just `mod` [3].
-* To make items within a module public, place the `pub` keyword before their declarations [3].","[1] rust-book/ch07-02-defining-modules-to-control-scope-and-privacy.md (Control Scope and Privacy with Modules > Modules Cheat Sheet)
+* To make items within a module public, place the `pub` keyword before their declarations [3].","[3] rust-book/ch07-02-defining-modules-to-control-scope-and-privacy.md (Control Scope and Privacy with Modules > Modules Cheat Sheet)
 - **Private vs. public**: Code within a module is private from its parent
   modules by default. To make a module public, declare it with `pub mod`
   instead of `mod`. To make items within a public module public as well, use
@@ -338,7 +338,7 @@ backyard
     │   └── vegetables.rs
     ├── garden.rs
     └── main.rs
-```",,
+```",supported,Grounded; short but answers it.,yes
 rb20,"How do I add an element to a vector, and what happens if I read past its end?","Based on the provided documents, adding a new element to the end of a vector might require allocating new memory and copying the old elements to the new space if there is not enough room to store all the elements next to each other [1]. 
 
 Regarding reading past the end of a vector, there are two ways to reference an element, and how the program behaves depends on which method you use:
@@ -377,7 +377,7 @@ because it references a nonexistent element. This method is best used when you
 want your program to crash if there’s an attempt to access an element past the
 end of the vector.
 
-[3] rust-book/ch08-01-vectors.md (Storing Lists of Values with Vectors > Reading Elements of Vectors)
+[4] rust-book/ch08-01-vectors.md (Storing Lists of Values with Vectors > Reading Elements of Vectors)
 When the `get` method is passed an index that is outside the vector, it returns
 `None` without panicking. You would use this method if accessing an element
 beyond the range of the vector may happen occasionally under normal
@@ -387,21 +387,21 @@ could be coming from a person entering a number. If they accidentally enter a
 number that’s too large and the program gets a `None` value, you could tell the
 user how many items are in the current vector and give them another chance to
 enter a valid value. That would be more user-friendly than crashing the program
-due to a typo!",,
+due to a typo!",supported,Grounded but incomplete: never says push; answers only the read-past-end half.,partly
 rb23,When should my code panic instead of returning a Result?,"You should use `panic!` instead of returning a `Result` in the following situations:
 
 * **Examples, prototype code, and tests:** It is more appropriate to write code that panics in these contexts [2].
 * **Insecure or harmful continuation:** If continuing execution could be insecure or harmful, calling `panic!` is often the best choice to alert the user of the library to a bug in their code so they can fix it during development [3].
 * **External code returning invalid states:** `panic!` is often appropriate when you are calling external code that is out of your control and it returns an invalid state that you have no way of fixing [3].
 
-In general, returning `Result` is a good default choice for functions that might fail, as it gives the calling code the option to attempt recovery or decide to panic itself [1]. `panic!` should be reserved for situations where recovery is impossible or where continuing would be harmful/insecure [1][3], whereas `Result` is appropriate when failure is expected (such as a parser receiving malformed data or an HTTP request hitting a rate limit) [3].","[1] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic!)
+In general, returning `Result` is a good default choice for functions that might fail, as it gives the calling code the option to attempt recovery or decide to panic itself [1]. `panic!` should be reserved for situations where recovery is impossible or where continuing would be harmful/insecure [1][3], whereas `Result` is appropriate when failure is expected (such as a parser receiving malformed data or an HTTP request hitting a rate limit) [3].","[2] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic!)
 In situations such as examples, prototype code, and tests, it’s more
 appropriate to write code that panics instead of returning a `Result`. Let’s
 explore why, then discuss situations in which the compiler can’t tell that
 failure is impossible, but you as a human can. The chapter will conclude with
 some general guidelines on how to decide whether to panic in library code.
 
-[2] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic! > Guidelines for Error Handling)
+[3] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic! > Guidelines for Error Handling)
 If someone calls your code and passes in values that don’t make sense, it’s
 best to return an error if you can so that the user of the library can decide
 what they want to do in that case. However, in cases where continuing could be
@@ -417,7 +417,7 @@ data or an HTTP request returning a status that indicates you have hit a rate
 limit. In these cases, returning a `Result` indicates that failure is an
 expected possibility that the calling code must decide how to handle.
 
-[3] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic!)
+[1] rust-book/ch09-03-to-panic-or-not-to-panic.md (To panic! or Not to panic!)
 ## To `panic!` or Not to `panic!`
 
 So, how do you decide when you should call `panic!` and when you should return
@@ -429,7 +429,7 @@ calling code options. The calling code could choose to attempt to recover in a
 way that’s appropriate for its situation, or it could decide that an `Err`
 value in this case is unrecoverable, so it can call `panic!` and turn your
 recoverable error into an unrecoverable one. Therefore, returning `Result` is a
-good default choice when you’re defining a function that might fail.",,
+good default choice when you’re defining a function that might fail.",supported,All three cases are in the passages.,yes
 rb26,How do I describe behavior that several different types share?,"You can describe behavior that several different types share by using a **trait** [1][2]. 
 
 A trait defines a set of method signatures that group together the behaviors necessary to accomplish a particular purpose [2]. Different types share the same behavior if you can call those same methods on all of them [2].","[1] rust-book/ch10-02-traits.md (Defining Shared Behavior with Traits)
@@ -462,7 +462,7 @@ display summaries of data that might be stored in a `NewsArticle` or
 `SocialPost` instance. To do this, we need a summary from each type, and we’ll
 request that summary by calling a `summarize` method on an instance. Listing
 10-12 shows the definition of a public `Summary` trait that expresses this
-behavior.",,
+behavior.",supported,"Traits, grounded.",yes
 rb29,"How can I run only some of my tests, or stop them from running in parallel?","To run only a subset of your tests or to stop them from running in parallel, you can use the following methods:
 
 * **Run a single test:** Pass the name of the test function as an argument to `cargo test` [3]:
@@ -476,7 +476,7 @@ rb29,"How can I run only some of my tests, or stop them from running in parallel
 * **Run tests consecutively (disabling parallelism):** Pass the `--test-threads` flag with a value of `1` to the test binary by placing it after the `--` separator [2][5]:
   ```console
   $ cargo test -- --test-threads=1
-  ```","[1] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running a Subset of Tests by Name)
+  ```","[3] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running a Subset of Tests by Name)
 </Listing>
 
 If we run the tests without passing any arguments, as we saw earlier, all the
@@ -501,7 +501,7 @@ displaying `2 filtered out` at the end.
 We can’t specify the names of multiple tests in this way; only the first value
 given to `cargo test` will be used. But there is a way to run multiple tests.
 
-[2] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running a Subset of Tests by Name > Filtering to Run Multiple Tests)
+[6] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running a Subset of Tests by Name > Filtering to Run Multiple Tests)
 #### Filtering to Run Multiple Tests
 
 We can specify part of a test name, and any test whose name matches that value
@@ -521,7 +521,7 @@ on the module’s name.
 
 <a id=""ignoring-some-tests-unless-specifically-requested""></a>
 
-[3] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running Tests in Parallel or Consecutively)
+[2] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run > Running Tests in Parallel or Consecutively)
 If you don’t want to run the tests in parallel or if you want more fine-grained
 control over the number of threads used, you can send the `--test-threads` flag
 and the number of threads you want to use to the test binary. Take a look at
@@ -536,7 +536,7 @@ parallelism. Running the tests using one thread will take longer than running
 them in parallel, but the tests won’t interfere with each other if they share
 state.
 
-[4] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run)
+[5] rust-book/ch11-02-running-tests.md (Controlling How Tests Are Run)
 ## Controlling How Tests Are Run
 
 Just as `cargo run` compiles your code and then runs the resultant binary,
@@ -553,7 +553,7 @@ go to `cargo test` followed by the separator `--` and then the ones that go to
 the test binary. Running `cargo test --help` displays the options you can use
 with `cargo test`, and running `cargo test -- --help` displays the options you
 can use after the separator. These options are also documented in [the “Tests”
-section of _The `rustc` Book_][tests].",,
+section of _The `rustc` Book_][tests].",supported,All three commands in the passages.,yes
 rb32,How do I print error messages to standard error instead of standard output?,"To print error messages to standard error instead of standard output, you can use the `eprintln!` macro provided by the standard library instead of `println!` [1].","[1] rust-book/ch12-06-writing-to-stderr-instead-of-stdout.md (Redirecting Errors to Standard Error > Printing Errors to Standard Error)
 ### Printing Errors to Standard Error
 
@@ -578,8 +578,8 @@ redirecting standard output with `>`:
 ```console
 $ cargo run > output.txt
 Problem parsing arguments: not enough arguments
-```",,
-rb35,Why do iterator adaptors do nothing until something drives them?,"Iterator adapters do nothing because iterators in Rust are *lazy*, meaning they have no effect until you call methods that consume the iterator to use it up [2][3][4].","[1] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators)
+```",supported,"eprintln!, grounded.",yes
+rb35,Why do iterator adaptors do nothing until something drives them?,"Iterator adapters do nothing because iterators in Rust are *lazy*, meaning they have no effect until you call methods that consume the iterator to use it up [2][3][4].","[2] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators)
 ## Processing a Series of Items with Iterators
 
 The iterator pattern allows you to perform some task on a sequence of items in
@@ -601,7 +601,7 @@ useful.
 
 </Listing>
 
-[2] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators > Methods That Produce Other Iterators)
+[3] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators > Methods That Produce Other Iterators)
 </Listing>
 
 However, this code produces a warning:
@@ -622,7 +622,7 @@ In Listing 13-15, we collect the results of iterating over the iterator that’s
 returned from the call to `map` into a vector. This vector will end up
 containing each item from the original vector, incremented by 1.
 
-[3] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators > Methods That Produce Other Iterators)
+[4] rust-book/ch13-02-iterators.md (Processing a Series of Items with Iterators > Methods That Produce Other Iterators)
 ### Methods That Produce Other Iterators
 
 _Iterator adapters_ are methods defined on the `Iterator` trait that don’t
@@ -643,11 +643,11 @@ incremented by 1.
 
 </Listing>
 
-However, this code produces a warning:",,
+However, this code produces a warning:",supported,"Lazy iterators, grounded.",yes
 rb38,How do Cargo workspaces share a single lockfile and output directory?,"A Cargo workspace shares a single top-level `Cargo.lock` file and a single top-level `target` output directory by design:
 
 * **Single `Cargo.lock`:** The workspace has only one `Cargo.lock` file located at the top level rather than individual lockfiles in each crate's directory [4]. This ensures that all crates within the workspace use the exact same version of all dependencies, maintaining compatibility between them [4].
-* **Single `target` directory:** The workspace has one `target` directory at the top level where all compiled artifacts are placed [2]. Crates do not have their own individual `target` directories [2]. Because the crates in a workspace are meant to depend on each other, sharing a single output directory prevents unnecessary rebuilding, as each crate doesn't need to recompile the other workspace crates to place artifacts into its own target directory [2].","[1] rust-book/ch14-03-cargo-workspaces.md (Cargo Workspaces > Depending on an External Package)
+* **Single `target` directory:** The workspace has one `target` directory at the top level where all compiled artifacts are placed [2]. Crates do not have their own individual `target` directories [2]. Because the crates in a workspace are meant to depend on each other, sharing a single output directory prevents unnecessary rebuilding, as each crate doesn't need to recompile the other workspace crates to place artifacts into its own target directory [2].","[4] rust-book/ch14-03-cargo-workspaces.md (Cargo Workspaces > Depending on an External Package)
 ### Depending on an External Package
 
 Notice that the workspace has only one _Cargo.lock_ file at the top level,
@@ -683,7 +683,7 @@ workspace like this because the crates in a workspace are meant to depend on
 each other. If each crate had its own _target_ directory, each crate would have
 to recompile each of the other crates in the workspace to place the artifacts
 in its own _target_ directory. By sharing one _target_ directory, the crates
-can avoid unnecessary rebuilding.",,
+can avoid unnecessary rebuilding.",supported,Lockfile and target dir both in the passages.,yes
 rb40,How do I run custom code automatically when a value goes out of scope?,"To run custom code automatically when a value goes out of scope in Rust, you implement the `Drop` trait for your type [1][4]. 
 
 The `Drop` trait requires you to implement one method named `drop` that takes a mutable reference to `self` [1]. You place the logic or cleanup code you want to run inside the body of this `drop` method [1][4]. Rust will then automatically insert and run this code whenever an instance of the type goes out of scope [1][2].","[1] rust-book/ch15-03-drop.md (Running Code on Cleanup with the Drop Trait)
@@ -705,7 +705,7 @@ Listing 15-14 shows a `CustomSmartPointer` struct whose only custom
 functionality is that it will print `Dropping CustomSmartPointer!` when the
 instance goes out of scope, to show when Rust runs the `drop` method.
 
-[2] rust-book/ch15-03-drop.md (Running Code on Cleanup with the Drop Trait)
+[4] rust-book/ch15-03-drop.md (Running Code on Cleanup with the Drop Trait)
 <Listing number=""15-14"" file-name=""src/main.rs"" caption=""A `CustomSmartPointer` struct that implements the `Drop` trait where we would put our cleanup code"">
 
 ```rust
@@ -721,7 +721,7 @@ implementation for the `drop` method that calls `println!`. The body of the
 instance of your type goes out of scope. We’re printing some text here to
 demonstrate visually when Rust will call `drop`.
 
-[3] rust-book/ch15-03-drop.md (Running Code on Cleanup with the Drop Trait)
+[2] rust-book/ch15-03-drop.md (Running Code on Cleanup with the Drop Trait)
 In `main`, we create two instances of `CustomSmartPointer` and then print
 `CustomSmartPointers created`. At the end of `main`, our instances of
 `CustomSmartPointer` will go out of scope, and Rust will call the code we put
@@ -741,7 +741,7 @@ give you a visual guide to how the `drop` method works; usually you would
 specify the cleanup code that your type needs to run rather than a print
 message.
 
-<!-- Old headings. Do not remove or links may break. -->",,
+<!-- Old headings. Do not remove or links may break. -->",supported,"Drop trait, grounded.",yes
 rb43,"Can counting references leak memory, and how do non-owning references help?","Yes, reference counting can leak memory. Using `Rc<T>` and `RefCell<T>`, it is possible to create reference cycles where items refer to each other. Because of this, the reference count of each item in the cycle will never reach 0, the values will never be dropped, and the memory will remain uncollected forever [1]. 
 
 Non-owning references (such as weak references created via `Rc::downgrade`) help prevent reference cycles because:
@@ -759,7 +759,7 @@ items refer to each other in a cycle. This creates memory leaks because the
 reference count of each item in the cycle will never reach 0, and the values
 will never be dropped.
 
-[2] rust-book/ch15-06-reference-cycles.md (Reference Cycles Can Leak Memory > Preventing Reference Cycles Using Weak<T>)
+[5] rust-book/ch15-06-reference-cycles.md (Reference Cycles Can Leak Memory > Preventing Reference Cycles Using Weak<T>)
 ### Preventing Reference Cycles Using `Weak<T>`
 
 So far, we’ve demonstrated that calling `Rc::clone` increases the
@@ -786,10 +786,10 @@ reference cycles.
 
 <!-- Old headings. Do not remove or links may break. -->
 
-<a id=""preventing-reference-cycles-turning-an-rct-into-a-weakt""></a>",,
+<a id=""preventing-reference-cycles-turning-an-rct-into-a-weakt""></a>",supported,"Cycles and Weak, grounded.",yes
 rb46,How do Mutex and Arc work together to share state between threads?,"`Mutex<T>` provides interior mutability (allowing you to get a mutable reference to the data inside an immutable value) and ensures that only one thread can access the data at any given time by using a locking system [3][4]. 
 
-Because `Mutex<T>` itself cannot be shared across multiple threads safely on its own (for example, when using `Rc<T>`), it is wrapped in an `Arc<T>` (Atomic Reference Counting) [2][3][6]. An `Arc<T>` is a type exactly like `Rc<T>` that makes changes to its reference count in a thread-safe way [6]. Together, `Arc<T>` allows ownership of the `Mutex<T>` to be shared safely across multiple threads, while the `Mutex<T>` guards the data inside it and controls concurrent access [2][3][4].","[1] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Comparing RefCell<T>/Rc<T> and Mutex<T>/Arc<T>)
+Because `Mutex<T>` itself cannot be shared across multiple threads safely on its own (for example, when using `Rc<T>`), it is wrapped in an `Arc<T>` (Atomic Reference Counting) [2][3][6]. An `Arc<T>` is a type exactly like `Rc<T>` that makes changes to its reference count in a thread-safe way [6]. Together, `Arc<T>` allows ownership of the `Mutex<T>` to be shared safely across multiple threads, while the `Mutex<T>` guards the data inside it and controls concurrent access [2][3][4].","[3] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Comparing RefCell<T>/Rc<T> and Mutex<T>/Arc<T>)
 ### Comparing `RefCell<T>`/`Rc<T>` and `Mutex<T>`/`Arc<T>`
 
 You might have noticed that `counter` is immutable but that we could get a
@@ -798,7 +798,7 @@ interior mutability, as the `Cell` family does. In the same way we used
 `RefCell<T>` in Chapter 15 to allow us to mutate contents inside an `Rc<T>`, we
 use `Mutex<T>` to mutate contents inside an `Arc<T>`.
 
-[2] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes)
+[4] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes)
 ### Controlling Access with Mutexes
 
 _Mutex_ is an abbreviation for _mutual exclusion_, as in a mutex allows only
@@ -815,7 +815,7 @@ remember two rules:
 2. When you’re done with the data that the mutex guards, you must unlock the
    data so that other threads can acquire the lock.
 
-[3] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes > Atomic Reference Counting with Arc<T>)
+[2] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes > Atomic Reference Counting with Arc<T>)
 Let’s return to our example: `Arc<T>` and `Rc<T>` have the same API, so we fix
 our program by changing the `use` line, the call to `new`, and the call to
 `clone`. The code in Listing 16-15 will finally compile and run.
@@ -838,7 +838,7 @@ changes in the compiler -->
 Result: 10
 ```
 
-[4] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes > Multiple Ownership with Multiple Threads)
+[6] rust-book/ch16-03-shared-state.md (Shared-State Concurrency > Controlling Access with Mutexes > Multiple Ownership with Multiple Threads)
 Wow, that error message is very wordy! Here’s the important part to focus on:
 `` `Rc<Mutex<i32>>` cannot be sent between threads safely ``. The compiler is
 also telling us the reason why: `` the trait `Send` is not implemented for
@@ -853,8 +853,8 @@ concurrency primitives to make sure that changes to the count can’t be
 interrupted by another thread. This could lead to wrong counts—subtle bugs that
 could in turn lead to memory leaks or a value being dropped before we’re done
 with it. What we need is a type that is exactly like `Rc<T>`, but that makes
-changes to the reference count in a thread-safe way.",,
-rb49,How can one collection hold values of different types that all implement the same trait?,"Based on the provided documents, there is no mention of how a single collection can hold values of different types that all implement the same trait. The documents only state that vectors can store values of different types by defining and using an enum whose variants hold the different types [3].","[1] rust-book/ch08-01-vectors.md (Storing Lists of Values with Vectors > Using an Enum to Store Multiple Types)
+changes to the reference count in a thread-safe way.",partly,Says Mutex itself cannot be shared across threads on its own; the passages say Rc<Mutex> cannot be sent. Rest grounded.,yes
+rb49,How can one collection hold values of different types that all implement the same trait?,"Based on the provided documents, there is no mention of how a single collection can hold values of different types that all implement the same trait. The documents only state that vectors can store values of different types by defining and using an enum whose variants hold the different types [3].","[3] rust-book/ch08-01-vectors.md (Storing Lists of Values with Vectors > Using an Enum to Store Multiple Types)
 ### Using an Enum to Store Multiple Types
 
 Vectors can only store values that are of the same type. This can be
@@ -870,7 +870,7 @@ value types, and all the enum variants will be considered the same type: that
 of the enum. Then, we can create a vector to hold that enum and so, ultimately,
 hold different types. We’ve demonstrated this in Listing 8-9.
 
-<Listing number=""8-9"" caption=""Defining an enum to store values of different types in one vector"">",,
+<Listing number=""8-9"" caption=""Defining an enum to store values of different types in one vector"">",supported,"Grounded abstention; does not answer (trait objects, ch18-02, never retrieved).",no
 rb52,How do declarative macros written with macro_rules work?,"Declarative macros in Rust work in a way that is similar to Rust `match` expressions [1]. They take literal Rust source code passed to the macro, compare the structure of that source code against patterns, and then run or emit the code associated with the matching pattern during compilation, replacing the code passed to the macro [1]. 
 
 Specifically, they use a `macro_rules!` construct [3] and match source code structure against defined patterns (such as `( $( $x:expr ),* )`), emitting the associated block of code if a match occurs [6].","[1] rust-book/ch20-05-macros.md (Macros > Declarative Macros for General Metaprogramming)
@@ -889,7 +889,7 @@ structure of that source code; and the code associated with each pattern, when
 matched, replaces the code passed to the macro. This all happens during
 compilation.
 
-[2] rust-book/ch20-05-macros.md (Macros > Declarative Macros for General Metaprogramming)
+[3] rust-book/ch20-05-macros.md (Macros > Declarative Macros for General Metaprogramming)
 To define a macro, you use the `macro_rules!` construct. Let’s explore how to
 use `macro_rules!` by looking at how the `vec!` macro is defined. Chapter 8
 covered how we can use the `vec!` macro to create a new vector with particular
@@ -908,7 +908,7 @@ Listing 20-35 shows a slightly simplified definition of the `vec!` macro.
 
 <Listing number=""20-35"" file-name=""src/lib.rs"" caption=""A simplified version of the `vec!` macro definition"">
 
-[3] rust-book/ch20-05-macros.md (Macros > Declarative Macros for General Metaprogramming)
+[6] rust-book/ch20-05-macros.md (Macros > Declarative Macros for General Metaprogramming)
 The structure in the `vec!` body is similar to the structure of a `match`
 expression. Here we have one arm with the pattern `( $( $x:expr ),* )`,
 followed by `=>` and the block of code associated with this pattern. If the
@@ -921,7 +921,7 @@ Valid pattern syntax in macro definitions is different from the pattern syntax
 covered in Chapter 19 because macro patterns are matched against Rust code
 structure rather than values. Let’s walk through what the pattern pieces in
 Listing 20-29 mean; for the full macro pattern syntax, see the [Rust
-Reference][ref].",,
+Reference][ref].",supported,"macro_rules! matching, grounded.",yes
 nw02,When is support available and how quickly are outage tickets answered?,"Northwind Support is available Monday to Friday from 08:00 to 18:00 Central European Time [1]. A ticket marked ""outage"" is answered within one hour during support hours [1].","[1] northwind/handbook/support-hours.md (Support hours and channels)
 # Support hours and channels
 
@@ -937,4 +937,4 @@ Outside these hours, tickets are queued and answered the next business day.
 ## Priorities
 
 A ticket marked ""outage"" is answered within one hour during support hours. Other tickets are
-answered within one business day.",,
+answered within one business day.",supported,Both facts in support-hours.md.,yes

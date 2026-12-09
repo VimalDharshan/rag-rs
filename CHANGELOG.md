@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `rag-rs judge-agreement` compares the answer judge's verdicts with review labels from a sheet
+  and writes `eval/runs10/judge_agreement.md`: agreement, a confusion table, the disagreements and
+  how many grounded answers still do not answer the question.
+
 ## 0.3.0 - 2026-12-09
 
 - Test-only switches (`mutations` feature, debug builds only) turn off the permission filter, the
