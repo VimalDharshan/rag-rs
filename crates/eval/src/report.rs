@@ -29,6 +29,8 @@ pub struct Report {
     pub modes: Vec<ModeMetrics>,
     /// Outcomes per mode, for the per-category breakdown and for debugging individual misses.
     pub outcomes: BTreeMap<String, Vec<QuestionOutcome>>,
+    /// The revoke-then-ask check, when it was run.
+    pub revoke: Option<crate::revoke::RevokeCheck>,
 }
 
 impl Report {
@@ -38,7 +40,13 @@ impl Report {
             environment,
             modes,
             outcomes: runs.into_iter().collect(),
+            revoke: None,
         }
+    }
+
+    pub fn with_revoke(mut self, check: crate::revoke::RevokeCheck) -> Self {
+        self.revoke = Some(check);
+        self
     }
 
     /// Why this run must not pass a quality gate; empty means it passes. A leak in any mode
@@ -50,6 +58,9 @@ impl Report {
             .filter(|m| m.leaks > 0)
             .map(|m| format!("{}: {} leaks", m.mode, m.leaks))
             .collect();
+        if let Some(check) = &self.revoke {
+            failures.extend(check.failures());
+        }
         if min_hit5.is_none() && min_mrr.is_none() {
             return failures;
         }
@@ -194,6 +205,9 @@ impl Report {
         }
 
         self.write_churn(&mut s);
+        if let Some(check) = &self.revoke {
+            s.push_str(&check.to_markdown());
+        }
 
         let categories: Vec<String> = self
             .outcomes

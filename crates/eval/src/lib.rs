@@ -3,6 +3,7 @@
 pub mod golden;
 pub mod metrics;
 pub mod report;
+pub mod revoke;
 pub mod runner;
 pub mod significance;
 

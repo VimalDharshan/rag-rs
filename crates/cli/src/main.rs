@@ -1,6 +1,7 @@
 mod answers;
 #[cfg(feature = "graph")]
 mod graph_cmd;
+mod revoke;
 mod safety;
 mod significance;
 mod traces;
@@ -855,7 +856,10 @@ async fn eval(
         questions: questions.len(),
         rag_rs_version: env!("CARGO_PKG_VERSION").to_owned(),
     };
-    let report = Report::new(environment, runs);
+    let revoke = Box::pin(revoke::check(settings, Arc::clone(&retriever.embedder)))
+        .await
+        .context("running the revoke-then-ask check")?;
+    let report = Report::new(environment, runs).with_revoke(revoke);
     let markdown = report.to_markdown();
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir)?;

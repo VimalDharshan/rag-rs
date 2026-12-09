@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `eval` ends with a revoke-then-ask check on a scratch index: a document's groups are changed
+  with an ACL-only ingest, and the run fails if the group that lost access still sees any chunk in
+  vector, bm25 or hybrid, or if the change embedded anything.
 - `answers` records a trace per answer (`--trace`, default `eval/answer_traces.json`): each search
   with its query, the chunks it returned and the ones that reached the prompt, the stop reason,
   steps and tokens. The report says, for every answer that missed an expected document, whether
