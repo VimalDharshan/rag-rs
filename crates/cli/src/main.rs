@@ -3,6 +3,7 @@ mod answers;
 mod graph_cmd;
 mod safety;
 mod significance;
+mod traces;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use rag_agent::{Agent, AgentConfig, RetrieverSearch, Search, SearchError};
@@ -97,6 +98,9 @@ enum Command {
         /// Also ask the model whether each answer is supported (a second call per answer).
         #[arg(long)]
         judge: bool,
+        /// Where the per-answer traces (searches, chunk ids, stop reason, tokens) are written.
+        #[arg(long, default_value = "eval/answer_traces.json")]
+        trace: PathBuf,
         /// How many times each question is run, to see which outcomes are unstable.
         #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
         runs: u32,
@@ -224,8 +228,20 @@ async fn main() -> Result<()> {
             out,
             limit,
             judge,
+            trace,
             runs,
-        } => answers_cmd(&settings, &golden, &out, limit, judge, runs as usize).await,
+        } => {
+            answers_cmd(
+                &settings,
+                &golden,
+                &out,
+                &trace,
+                limit,
+                judge,
+                runs as usize,
+            )
+            .await
+        }
         #[cfg(feature = "graph")]
         Command::Graph { action } => match action {
             GraphAction::Build {
@@ -584,6 +600,7 @@ async fn answers_cmd(
     settings: &Settings,
     golden_path: &Path,
     out: &Path,
+    trace: &Path,
     limit: usize,
     judge: bool,
     runs: usize,
@@ -611,6 +628,8 @@ async fn answers_cmd(
         .as_secs();
     let markdown = answers::to_markdown(&results, &settings.llm_hosted_model, &format_utc(now));
     std::fs::write(out, &markdown).with_context(|| format!("writing {}", out.display()))?;
+    std::fs::write(trace, answers::traces_json(&results)?)
+        .with_context(|| format!("writing {}", trace.display()))?;
     println!("{markdown}");
     Ok(())
 }

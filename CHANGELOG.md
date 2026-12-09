@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `answers` records a trace per answer (`--trace`, default `eval/answer_traces.json`): each search
+  with its query, the chunks it returned and the ones that reached the prompt, the stop reason,
+  steps and tokens. The report says, for every answer that missed an expected document, whether
+  it was never retrieved, left out of the prompt, or reached the model and was not cited.
 - `significance` command and `eval/significance.md`: paired bootstrap intervals and exact sign
   tests over the stored per-question results, and which of the retrieval claims survive them.
 - `eval --rerank-top` sets how many candidates the reranker scores. Results for 5, 10 and 20, and

@@ -190,7 +190,9 @@ checks its citations. On 20 questions with `gemini-3.5-flash-lite` (60 answers, 
   on average (65.2% to 76.3%).
 
 Three runs in one sitting on one small model cannot show that a question never flips. Details and
-limits are in [eval/answer_report.md](eval/answer_report.md). The retrieval report also lists
+limits are in [eval/answer_report.md](eval/answer_report.md). `answers` also writes a trace
+of every answer (searches, chunk ids, stop reason, tokens), so a missed document can be traced
+to where it was lost. The retrieval report also lists
 [which questions move between modes](eval/report.md#churn-between-modes): from `hybrid` to
 `hybrid+rerank`, 3 move up and 6 move down.
 

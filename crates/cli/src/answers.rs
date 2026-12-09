@@ -4,6 +4,7 @@
 //! The deterministic checks count words and file names, so they are crude but repeatable. The
 //! optional judge asks a model, so it varies between runs and can be wrong.
 
+use crate::traces::{Ref, SearchTrace, Trace};
 use anyhow::{Result, bail};
 use futures::StreamExt;
 use futures::future::BoxFuture;
@@ -19,8 +20,21 @@ use std::sync::{Arc, Mutex, PoisonError};
 const SUPPORT_THRESHOLD: f64 = 0.5;
 
 /// Remembers the text of every chunk a search returned, to check answers against it.
+/// A search's query and what it returned.
+type SearchLog = (String, Vec<Ref>);
+
 #[derive(Clone, Default)]
-pub struct Seen(Arc<Mutex<HashMap<ChunkId, String>>>);
+pub struct Seen {
+    texts: Arc<Mutex<HashMap<ChunkId, String>>>,
+    /// Every search since the last `take_searches`: the query and what it returned.
+    searches: Arc<Mutex<Vec<SearchLog>>>,
+}
+
+impl Seen {
+    fn take_searches(&self) -> Vec<SearchLog> {
+        std::mem::take(&mut *self.searches.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
 
 pub struct Recording<S> {
     pub inner: S,
@@ -31,10 +45,19 @@ impl<S: Search> Search for Recording<S> {
     fn search<'a>(&'a self, query: &'a Query) -> BoxFuture<'a, Result<Vec<Hit>, SearchError>> {
         Box::pin(async move {
             let hits = self.inner.search(query).await?;
-            let mut seen = self.seen.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut texts = self
+                .seen
+                .texts
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             for hit in &hits {
-                seen.insert(hit.chunk_id, hit.text.clone());
+                texts.insert(hit.chunk_id, hit.text.clone());
             }
+            self.seen
+                .searches
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((query.text.clone(), hits.iter().map(Ref::from).collect()));
             Ok(hits)
         })
     }
@@ -61,6 +84,7 @@ pub struct Outcome {
     pub judgement: Option<Judgement>,
     /// A judge call (verdict or control) failed.
     pub judge_error: bool,
+    pub trace: Trace,
     /// The judge's verdict on the same answer shown another question's passages.
     pub control: Option<Judgement>,
 }
@@ -206,7 +230,7 @@ pub async fn run(
     let mut all = Vec::new();
     for run in 1..=runs {
         eprintln!("run {run}/{runs}");
-        all.push(pass(agent, seen, questions, judge_with).await);
+        all.push(pass(agent, seen, questions, judge_with, run).await);
     }
     Ok(all)
 }
@@ -216,6 +240,7 @@ async fn pass(
     seen: &Seen,
     questions: &[GoldenQuestion],
     judge_with: Option<&dyn Provider>,
+    run: usize,
 ) -> Vec<Outcome> {
     let mut results = Vec::new();
     let mut previous: Vec<String> = Vec::new();
@@ -231,11 +256,40 @@ async fn pass(
         };
         let mut answer = String::new();
         let mut provided = Vec::new();
+        let mut trace = Trace {
+            id: q.id.clone(),
+            run,
+            question: q.question.clone(),
+            expected_sources: q.expected_sources.clone(),
+            ..Trace::default()
+        };
+        // Which search the next `Sources` event belongs to: the first is the question itself, and
+        // every tool call starts the next one.
+        let mut current = 0;
+        let mut reached: Vec<Vec<Ref>> = vec![Vec::new()];
+        let _ = seen.take_searches();
         let mut stream = agent.run(q.question.clone(), principal);
         while let Some(item) = stream.next().await {
             match item {
                 Ok(AgentEvent::Token(t)) => answer.push_str(&t),
-                Ok(AgentEvent::Sources(s)) => provided.extend(s),
+                Ok(AgentEvent::Sources(s)) => {
+                    reached[current].extend(s.iter().map(|s| Ref {
+                        chunk_id: s.citation.chunk_id.to_string(),
+                        source: s.citation.source.clone(),
+                        section: s.citation.section.clone(),
+                    }));
+                    provided.extend(s);
+                }
+                Ok(AgentEvent::ToolCall { .. }) => {
+                    current += 1;
+                    reached.push(Vec::new());
+                }
+                Ok(AgentEvent::Done { stop, steps, usage }) => {
+                    trace.stop = Some(stop);
+                    trace.steps = steps;
+                    trace.prompt_tokens = usage.prompt_tokens;
+                    trace.completion_tokens = usage.completion_tokens;
+                }
                 Ok(AgentEvent::Citations {
                     sources,
                     invalid_markers,
@@ -246,17 +300,38 @@ async fn pass(
                         .filter(|s| q.expected_sources.contains(&s.citation.source))
                         .count();
                     r.invalid_markers = invalid_markers;
+                    trace.cited = sources
+                        .iter()
+                        .map(|s| Ref {
+                            chunk_id: s.citation.chunk_id.to_string(),
+                            source: s.citation.source.clone(),
+                            section: s.citation.section.clone(),
+                        })
+                        .collect();
                 }
-                Ok(_) => {}
                 Err(e) => {
                     eprintln!("  error: {e}");
                     r.error = true;
+                    trace.error = Some(e.to_string());
                 }
             }
         }
+        trace.searches = seen
+            .take_searches()
+            .into_iter()
+            .enumerate()
+            .map(|(i, (query, retrieved))| SearchTrace {
+                query,
+                kind: if i == 0 { "initial" } else { "tool" },
+                retrieved,
+                reached_model: reached.get(i).cloned().unwrap_or_default(),
+            })
+            .collect();
+        trace.answer = answer.clone();
+        r.trace = trace;
         // Passage n is the text behind source number n.
         let passages: Vec<String> = {
-            let seen = seen.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let seen = seen.texts.lock().unwrap_or_else(PoisonError::into_inner);
             provided
                 .iter()
                 .map(|s| seen.get(&s.citation.chunk_id).cloned().unwrap_or_default())
@@ -368,6 +443,12 @@ fn list(ids: &[&str]) -> String {
     } else {
         ids.join(", ")
     }
+}
+
+/// Every answer's trace as JSON, run by run.
+pub fn traces_json(runs: &[Vec<Outcome>]) -> Result<Vec<u8>> {
+    let traces: Vec<&Trace> = runs.iter().flatten().map(|o| &o.trace).collect();
+    Ok(serde_json::to_vec_pretty(&traces)?)
 }
 
 pub fn to_markdown(runs: &[Vec<Outcome>], model: &str, date: &str) -> String {
@@ -540,6 +621,8 @@ pub fn to_markdown(runs: &[Vec<Outcome>], model: &str, date: &str) -> String {
             each(&|r| r.judgement.map_or("-".into(), |j| format!("{j:?}"))),
         );
     }
+    let traces: Vec<&Trace> = runs.iter().flatten().map(|o| &o.trace).collect();
+    md.push_str(&crate::traces::report(&traces));
     md.push_str(
         "\n## Limits\n\nA small set, one model, a few runs in one sitting: a question that was \
          stable here can still flip on another day. An \"expected document\" is the golden set's \
@@ -619,5 +702,131 @@ mod tests {
         assert_eq!(parse_judgement("UNSUPPORTED"), Judgement::Unsupported);
         assert_eq!(parse_judgement("Partial"), Judgement::Partial);
         assert_eq!(parse_judgement("The answer is fine"), Judgement::Unclear);
+    }
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::*;
+    use futures::stream;
+    use rag_agent::AgentConfig;
+    use rag_core::{DocumentId, Hit};
+    use rag_llm::{ChatRequest, Event, EventStream, FinishReason, LlmError, ToolCall, Usage};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn hit(source: &str, text: &str) -> Hit {
+        let doc_id = DocumentId::from_source(source);
+        Hit {
+            chunk_id: ChunkId::new(doc_id, 0),
+            doc_id,
+            source: source.into(),
+            title: None,
+            section: None,
+            page: None,
+            page_end: None,
+            version: None,
+            modified: None,
+            text: text.into(),
+            score: 1.0,
+        }
+    }
+
+    struct Fake;
+
+    impl Search for Fake {
+        fn search<'a>(&'a self, q: &'a Query) -> BoxFuture<'a, Result<Vec<Hit>, SearchError>> {
+            let hits = if q.text == "more" {
+                vec![hit("want.md", "The expected passage.")]
+            } else {
+                vec![hit("other.md", "Something else.")]
+            };
+            Box::pin(async move { Ok(hits) })
+        }
+    }
+
+    /// Every question: the first call asks to search again, the second answers with a citation.
+    struct Model(AtomicUsize);
+
+    impl Provider for Model {
+        fn name(&self) -> &str {
+            "fake"
+        }
+        fn stream(&self, _: ChatRequest) -> BoxFuture<'_, Result<EventStream, LlmError>> {
+            let first = self.0.fetch_add(1, Ordering::SeqCst).is_multiple_of(2);
+            let usage = Some(Usage {
+                prompt_tokens: 50,
+                completion_tokens: 7,
+            });
+            let events = if first {
+                vec![
+                    Event::ToolCall(ToolCall {
+                        id: "1".into(),
+                        name: "search_documents".into(),
+                        arguments: serde_json::json!({"query": "more"}),
+                        extra: None,
+                    }),
+                    Event::Done {
+                        finish: FinishReason::ToolCalls,
+                        usage,
+                    },
+                ]
+            } else {
+                vec![
+                    Event::Text("The answer is in the second passage [2].".into()),
+                    Event::Done {
+                        finish: FinishReason::Stop,
+                        usage,
+                    },
+                ]
+            };
+            Box::pin(async move {
+                Ok(Box::pin(stream::iter(events.into_iter().map(Ok))) as EventStream)
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn the_trace_records_both_searches_what_reached_the_prompt_and_the_stop() {
+        let seen = Seen::default();
+        let search = Recording {
+            inner: Fake,
+            seen: seen.clone(),
+        };
+        let agent = Agent::new(
+            Arc::new(Model(AtomicUsize::new(0))),
+            Arc::new(search),
+            AgentConfig::default(),
+        );
+        let question = GoldenQuestion {
+            id: "q1".into(),
+            question: "first".into(),
+            expected_sources: vec!["want.md".into()],
+            groups: vec!["public".into()],
+            required_sources: vec![],
+            forbidden_sources: vec![],
+            category: None,
+        };
+        let runs = run(&agent, &seen, &[question], None, 2).await.unwrap();
+        assert_eq!(runs.len(), 2);
+        for (i, outcomes) in runs.iter().enumerate() {
+            let t = &outcomes[0].trace;
+            assert_eq!((t.run, t.steps), (i + 1, 2));
+            assert_eq!(t.stop, Some(rag_agent::StopReason::Answered));
+            assert_eq!((t.prompt_tokens, t.completion_tokens), (100, 14));
+            let kinds: Vec<_> = t
+                .searches
+                .iter()
+                .map(|s| (s.kind, s.query.as_str()))
+                .collect();
+            assert_eq!(kinds, [("initial", "first"), ("tool", "more")]);
+            assert_eq!(t.searches[0].retrieved[0].source, "other.md");
+            assert_eq!(t.searches[1].reached_model[0].source, "want.md");
+            assert!(t.cited_expected() && t.lost_at() == crate::traces::Where::Cited);
+            assert!(outcomes[0].expected_citations > 0);
+        }
+        let md = to_markdown(&runs, "m", "d");
+        assert!(md.contains("searched again in 2 of 2 answers"), "{md}");
+        let json: serde_json::Value = serde_json::from_slice(&traces_json(&runs).unwrap()).unwrap();
+        assert_eq!(json.as_array().unwrap().len(), 2);
     }
 }
