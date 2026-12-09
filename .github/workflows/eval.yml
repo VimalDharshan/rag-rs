@@ -9,6 +9,15 @@ on:
     # Weekly, so a change outside this repository (a model, an image) is noticed.
     - cron: "17 4 * * 1"
   workflow_dispatch:
+    inputs:
+      questions:
+        description: Question set (a path in the repository)
+        default: eval/golden_questions.jsonl
+        type: string
+      rerank_top:
+        description: How many fused candidates the reranker scores (empty = default 20)
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -44,6 +53,12 @@ jobs:
         run: cargo test --release --locked -p rag-retrieval --test qdrant -- --ignored
       - run: ./target/release/rag-rs ingest eval/corpus
       - name: Golden set (fails on any leak or low hybrid scores)
-        run: ./target/release/rag-rs eval --out data/report.md --min-hit5 0.93 --min-mrr 0.89
+        run: |
+          args=(--golden "${QUESTIONS:-eval/golden_questions.jsonl}" --out data/report.md --min-hit5 0.93 --min-mrr 0.89)
+          if [ -n "${RERANK_TOP:-}" ]; then args+=(--rerank-top "$RERANK_TOP"); fi
+          ./target/release/rag-rs eval "${args[@]}"
+        env:
+          QUESTIONS: ${{ inputs.questions }}
+          RERANK_TOP: ${{ inputs.rerank_top }}
       - if: always()
         run: if [ -f data/report.md ]; then cat data/report.md >> "$GITHUB_STEP_SUMMARY"; fi

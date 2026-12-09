@@ -9,6 +9,9 @@ retrieval step is worth its cost. It does hybrid retrieval (vector plus BM25, fu
 optionally reranked), enforces permissions inside the index queries, streams cited answers over
 SSE with cancellation, and reports honest numbers, including the ones where an idea did not help.
 
+This project is written up in a series of LinkedIn posts, one per measurement. Issues are
+welcome; feature pull requests aren't accepted.
+
 ![rag-rs architecture](docs/architecture.svg)
 
 Status: a reference implementation built in phases, not a product. Everything below was compiled

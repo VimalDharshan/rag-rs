@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-09
+
 - Test-only switches (`mutations` feature, debug builds only) turn off the permission filter, the
   prompt escaping or the citation check, one at a time. `rag-rs smoke` is a model-free check
   (5 golden questions in three modes, the revoke check, the prompt and citation checks) that runs
