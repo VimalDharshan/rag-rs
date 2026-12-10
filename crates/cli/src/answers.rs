@@ -272,6 +272,7 @@ async fn pass(
         while let Some(item) = stream.next().await {
             match item {
                 Ok(AgentEvent::Token(t)) => answer.push_str(&t),
+                Ok(AgentEvent::ModelCall { .. } | AgentEvent::ModelReply { .. }) => {}
                 Ok(AgentEvent::Sources(s)) => {
                     reached[current].extend(s.iter().map(|s| Ref {
                         chunk_id: s.citation.chunk_id.to_string(),

@@ -22,7 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use futures::{Stream, StreamExt};
 use metrics_exporter_prometheus::PrometheusHandle;
-use rag_agent::{Agent, AgentError, AgentEvent};
+use rag_agent::{Agent, AgentError, AgentEvent, estimate_tokens};
 use serde::Deserialize;
 use serde_json::json;
 use std::convert::Infallible;
@@ -162,18 +162,24 @@ async fn query(
 
     let permit = Arc::clone(&state.concurrency)
         .try_acquire_owned()
-        .map_err(|_| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "server is busy"))?;
+        .map_err(|_| {
+            metrics::counter!("rag_busy_rejected_total").increment(1);
+            ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "server is busy")
+        })?;
 
     tracing::info!(user = %principal.id, groups = principal.groups.len(), "query started");
     let prices = state.prices;
-    let mut watch = Watch::new();
-    let events = state.agent.run(question, principal).map(move |item| {
-        // The permit lives as long as this closure, so it is released when the stream ends
-        // or is dropped by a disconnect.
-        let _held = &permit;
-        watch.observe(&item, prices);
-        Ok(to_sse(item))
-    });
+    let mut watch = Watch::new(prices);
+    let events = state
+        .agent
+        .run(question, principal)
+        .filter_map(move |item| {
+            // The permit lives as long as this closure, so it is released when the stream ends
+            // or is dropped by a disconnect.
+            let _held = &permit;
+            watch.observe(&item);
+            std::future::ready(to_sse(item).map(Ok))
+        });
     Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
 }
 
@@ -183,39 +189,104 @@ struct Watch {
     started: Instant,
     first_token: bool,
     finished: bool,
+    prices: Prices,
+    /// The model request that has not been answered in full yet, if any.
+    open: Option<OpenCall>,
+}
+
+struct OpenCall {
+    prompt_estimate: u32,
+    /// Text received from this request so far.
+    text: String,
+}
+
+/// Adds tokens, and their cost if prices are known, under a `source` label so that estimates are
+/// never summed into provider-reported counts by accident.
+fn record_usage(prices: Prices, prompt: u32, completion: u32, source: &'static str) {
+    metrics::counter!("rag_llm_tokens_total", "kind" => "prompt", "source" => source)
+        .increment(u64::from(prompt));
+    metrics::counter!("rag_llm_tokens_total", "kind" => "completion", "source" => source)
+        .increment(u64::from(completion));
+    let micro = f64::from(prompt) * prices.input_per_million_usd
+        + f64::from(completion) * prices.output_per_million_usd;
+    if micro > 0.0 {
+        // Dollars per million tokens times tokens equals micro-dollars.
+        metrics::counter!("rag_llm_cost_microusd_total", "source" => source)
+            .increment(micro.round() as u64);
+    }
 }
 
 impl Watch {
-    fn new() -> Self {
+    fn new(prices: Prices) -> Self {
         Self {
             started: Instant::now(),
             first_token: false,
             finished: false,
+            prices,
+            open: None,
         }
     }
 
-    fn observe(&mut self, item: &Result<AgentEvent, AgentError>, prices: Prices) {
+    /// Accounts for a model request that never completed, from what is known locally.
+    fn estimate_open_call(&mut self, source: &'static str) {
+        if let Some(call) = self.open.take() {
+            let completion = estimate_tokens(&call.text) as u32;
+            record_usage(self.prices, call.prompt_estimate, completion, source);
+        }
+    }
+
+    fn observe(&mut self, item: &Result<AgentEvent, AgentError>) {
         match item {
-            Ok(AgentEvent::Token(_)) if !self.first_token => {
-                self.first_token = true;
-                metrics::histogram!("rag_time_to_first_token_seconds")
-                    .record(self.started.elapsed().as_secs_f64());
+            Ok(AgentEvent::ModelCall { prompt_estimate }) => {
+                self.open = Some(OpenCall {
+                    prompt_estimate: *prompt_estimate,
+                    text: String::new(),
+                });
             }
-            Ok(AgentEvent::Done { stop, usage, .. }) => {
-                self.finish(&format!("{stop:?}").to_lowercase());
-                metrics::counter!("rag_llm_tokens_total", "kind" => "prompt")
-                    .increment(u64::from(usage.prompt_tokens));
-                metrics::counter!("rag_llm_tokens_total", "kind" => "completion")
-                    .increment(u64::from(usage.completion_tokens));
-                let micro = f64::from(usage.prompt_tokens) * prices.input_per_million_usd
-                    + f64::from(usage.completion_tokens) * prices.output_per_million_usd;
-                if micro > 0.0 {
-                    // Dollars per million tokens times tokens equals micro-dollars.
-                    metrics::counter!("rag_llm_cost_microusd_total")
-                        .increment(micro.round() as u64);
+            Ok(AgentEvent::Token(t)) => {
+                if let Some(call) = &mut self.open {
+                    call.text.push_str(t);
+                }
+                if !self.first_token {
+                    self.first_token = true;
+                    metrics::histogram!("rag_time_to_first_token_seconds")
+                        .record(self.started.elapsed().as_secs_f64());
                 }
             }
-            Err(_) => self.finish("error"),
+            Ok(AgentEvent::ModelReply {
+                usage,
+                completion_estimate,
+            }) => {
+                let call = self.open.take();
+                match usage {
+                    Some(u) => record_usage(
+                        self.prices,
+                        u.prompt_tokens,
+                        u.completion_tokens,
+                        "provider",
+                    ),
+                    None => record_usage(
+                        self.prices,
+                        call.map_or(0, |c| c.prompt_estimate),
+                        *completion_estimate,
+                        "estimated_no_usage",
+                    ),
+                }
+            }
+            Ok(AgentEvent::Done { stop, .. }) => {
+                // A request still open here was cut off by the time limit.
+                self.estimate_open_call("estimated_timeout");
+                self.finish(&format!("{stop:?}").to_lowercase());
+            }
+            Err(_) => {
+                // A request that failed before any text may never have reached the model, so
+                // only one that had started to answer is counted.
+                if self.open.as_ref().is_some_and(|c| !c.text.is_empty()) {
+                    self.estimate_open_call("estimated_error");
+                }
+                self.open = None;
+                self.finish("error");
+            }
             _ => {}
         }
     }
@@ -230,13 +301,16 @@ impl Watch {
 impl Drop for Watch {
     fn drop(&mut self) {
         if !self.finished {
+            self.estimate_open_call("estimated_cancelled");
             self.finish("cancelled");
         }
     }
 }
 
-fn to_sse(item: Result<AgentEvent, AgentError>) -> Event {
+/// The event sent to the client; `None` for events that are only for accounting.
+fn to_sse(item: Result<AgentEvent, AgentError>) -> Option<Event> {
     let (name, data) = match item {
+        Ok(AgentEvent::ModelCall { .. } | AgentEvent::ModelReply { .. }) => return None,
         Ok(AgentEvent::Sources(s)) => ("sources", json!({ "sources": s })),
         Ok(AgentEvent::ToolCall { query }) => (
             "tool_call",
@@ -269,8 +343,10 @@ fn to_sse(item: Result<AgentEvent, AgentError>) -> Event {
             ("error", json!({ "error": public }))
         }
     };
-    Event::default()
-        .event(name)
-        .json_data(data)
-        .unwrap_or_else(|_| Event::default().event("error").data("{}"))
+    Some(
+        Event::default()
+            .event(name)
+            .json_data(data)
+            .unwrap_or_else(|_| Event::default().event("error").data("{}")),
+    )
 }

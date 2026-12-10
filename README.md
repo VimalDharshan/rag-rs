@@ -285,6 +285,21 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
 - There is no relational database: the manifest is a JSON file and API keys live in a JSON file.
   A real deployment with many writers would want a database for both.
 
+### Metrics
+
+`/metrics` (with `RAGRS_METRICS_TOKEN` set) exposes, among others: `rag_requests_total{outcome}`,
+`rag_busy_rejected_total` (503 because the concurrency limit was reached),
+`rag_rate_limited_total`, `rag_auth_failures_total`, `rag_llm_tokens_total{kind, source}` and,
+if prices are configured, `rag_llm_cost_microusd_total{source}`.
+
+`source="provider"` is what the model provider reported. Every other value is an estimate, because
+no figure arrived: `estimated_cancelled` (the client left), `estimated_error` (the stream broke
+after text had arrived), `estimated_timeout` (the time limit cut the request off) and
+`estimated_no_usage` (the provider sent none). Estimates count four characters as one token, the
+estimator the context budget uses, so they can differ noticeably from a bill. A cancelled request
+is assumed to have sent its whole prompt; a request that failed before any text is not counted,
+though a provider might still bill it. Sum over `source` only if you want both together.
+
 ## Limitations
 
 - **Small evidence.** The retrieval sets are 60 and 20 AI-written questions over one English

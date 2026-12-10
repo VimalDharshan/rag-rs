@@ -125,8 +125,41 @@ async fn run(agent: &Agent, q: &str) -> Vec<Result<AgentEvent, AgentError>> {
     agent.run(q.into(), who()).collect().await
 }
 
+/// The events a caller shows; the accounting events have a test of their own.
 fn ok(events: Vec<Result<AgentEvent, AgentError>>) -> Vec<AgentEvent> {
-    events.into_iter().map(|e| e.unwrap()).collect()
+    events
+        .into_iter()
+        .map(|e| e.unwrap())
+        .filter(|e| !accounting(e))
+        .collect()
+}
+
+fn accounting(e: &AgentEvent) -> bool {
+    matches!(
+        e,
+        AgentEvent::ModelCall { .. } | AgentEvent::ModelReply { .. }
+    )
+}
+
+#[tokio::test]
+async fn every_model_request_is_announced_and_its_usage_reported() {
+    let script = Script::new(vec![vec![text("Done."), done(FinishReason::Stop, 20)]]);
+    let agent = Agent::new(script, FakeSearch::new(vec![]), AgentConfig::default());
+    let events: Vec<AgentEvent> = run(&agent, "q")
+        .await
+        .into_iter()
+        .map(|e| e.unwrap())
+        .filter(accounting)
+        .collect();
+    assert!(matches!(
+        events[0],
+        AgentEvent::ModelCall { prompt_estimate } if prompt_estimate > 0
+    ));
+    assert!(matches!(
+        events[1],
+        AgentEvent::ModelReply { usage: Some(u), completion_estimate: 2 } if u.completion_tokens == 20
+    ));
+    assert_eq!(events.len(), 2);
 }
 
 #[tokio::test]
@@ -414,10 +447,11 @@ async fn dropping_the_agent_stream_drops_the_model_stream() {
         AgentConfig::default(),
     );
     let mut s = agent.run("q".into(), who());
-    assert!(matches!(
-        s.next().await.unwrap().unwrap(),
-        AgentEvent::Token(_)
-    ));
+    let mut next = s.next().await.unwrap().unwrap();
+    while accounting(&next) {
+        next = s.next().await.unwrap().unwrap();
+    }
+    assert!(matches!(next, AgentEvent::Token(_)));
     assert!(!dropped.load(Ordering::SeqCst));
     drop(s);
     assert!(

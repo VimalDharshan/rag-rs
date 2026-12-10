@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Metrics: requests that never finish (client gone, broken stream, time limit) now count their
+  tokens and cost as estimates, and a 503 for a busy server counts in `rag_busy_rejected_total`.
+  `rag_llm_tokens_total` and `rag_llm_cost_microusd_total` gained a `source` label (`provider` or
+  `estimated_*`), so queries that matched the old label set exactly need updating.
 - `rag-rs judge-agreement` compares the answer judge's verdicts with review labels from a sheet
   and writes `eval/runs10/judge_agreement.md`: agreement, a confusion table, the disagreements and
   how many grounded answers still do not answer the question.

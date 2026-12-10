@@ -365,6 +365,9 @@ async fn rate_limits_per_key_with_retry_after() {
 
 #[tokio::test]
 async fn busy_server_answers_503_and_frees_the_slot_after_disconnect() {
+    let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+    let handle = recorder.handle();
+    let _guard = metrics::set_default_local_recorder(&recorder);
     let stop = Arc::new(AtomicBool::new(false));
     let llm = spawn(hanging_llm(stop.clone())).await;
     let api = api_with(&llm, |s| {
@@ -376,6 +379,8 @@ async fn busy_server_answers_503_and_frees_the_slot_after_disconnect() {
     let mut body = first.bytes_stream();
     body.next().await.unwrap().unwrap(); // the slot is now held
     assert_eq!(ask(&api, &api.hr_key, "two").await.status(), 503);
+    let m = handle.render();
+    assert_eq!(series(&m, "rag_busy_rejected_total", &[]), Some(1), "{m}");
 
     drop(body);
     let mut freed = false;
@@ -495,9 +500,18 @@ fn hanging_llm(flag: Arc<AtomicBool>) -> Router {
 /// The done-when criterion: killing the client stops the LLM call.
 #[tokio::test]
 async fn client_disconnect_cancels_the_upstream_llm_request() {
+    let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+    let handle = recorder.handle();
+    let _guard = metrics::set_default_local_recorder(&recorder);
     let llm_stopped = Arc::new(AtomicBool::new(false));
     let llm = spawn(hanging_llm(llm_stopped.clone())).await;
-    let api = api_over(&llm).await;
+    let api = api_with(&llm, |s| {
+        s.prices = rag_api::Prices {
+            input_per_million_usd: 1.0,
+            output_per_million_usd: 2.0,
+        }
+    })
+    .await;
 
     let resp = ask(&api, &api.public_key, "refunds").await;
     let mut body = resp.bytes_stream();
@@ -525,4 +539,81 @@ async fn client_disconnect_cancels_the_upstream_llm_request() {
         stopped,
         "upstream LLM request was not cancelled after the client disconnected"
     );
+
+    // What was sent and received is still accounted for, labelled as an estimate.
+    let m = handle.render();
+    let cancelled = r#"source="estimated_cancelled""#;
+    let tokens = "rag_llm_tokens_total";
+    assert_eq!(
+        series(&m, tokens, &[r#"kind="completion""#, cancelled]),
+        Some(2),
+        "{m}"
+    );
+    let prompt = series(&m, tokens, &[r#"kind="prompt""#, cancelled]).unwrap_or(0);
+    assert!(prompt > 0, "{m}");
+    assert_eq!(
+        series(&m, "rag_llm_cost_microusd_total", &[cancelled]),
+        Some(prompt + 4),
+        "{m}"
+    );
+    assert!(!m.contains(r#"source="provider""#), "{m}");
+}
+
+/// The value of one series in a Prometheus rendering, labels in any order.
+fn series(rendered: &str, name: &str, labels: &[&str]) -> Option<u64> {
+    rendered
+        .lines()
+        .filter(|l| l.split(['{', ' ']).next() == Some(name))
+        .find(|l| labels.iter().all(|label| l.contains(label)))
+        .and_then(|l| l.rsplit(' ').next()?.parse().ok())
+}
+
+/// A model that sends one token and then breaks the connection.
+fn failing_llm() -> Router {
+    Router::new().route(
+        "/chat/completions",
+        post(|| async {
+            let body =
+                stream::once(async { Ok::<_, std::io::Error>(Bytes::from(chunk("Refunds "))) })
+                    .chain(stream::once(async {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        Err(std::io::Error::other("connection reset"))
+                    }));
+            (
+                [("content-type", "text/event-stream")],
+                Body::from_stream(body),
+            )
+        }),
+    )
+}
+
+#[tokio::test]
+async fn a_stream_that_fails_after_some_text_is_counted_as_an_estimate() {
+    let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+    let handle = recorder.handle();
+    // The test runtime has one thread, so the server's tasks record here too.
+    let _guard = metrics::set_default_local_recorder(&recorder);
+    let llm = spawn(failing_llm()).await;
+    let api = api_over(&llm).await;
+
+    let body = ask(&api, &api.public_key, "refunds")
+        .await
+        .text()
+        .await
+        .unwrap();
+    assert!(event_names(&body).contains(&"error"), "{body}");
+
+    let m = handle.render();
+    let error = r#"source="estimated_error""#;
+    let tokens = "rag_llm_tokens_total";
+    assert_eq!(
+        series(&m, tokens, &[r#"kind="completion""#, error]),
+        Some(2),
+        "{m}"
+    );
+    assert!(
+        series(&m, tokens, &[r#"kind="prompt""#, error]) > Some(0),
+        "{m}"
+    );
+    assert!(!m.contains(r#"source="provider""#), "{m}");
 }

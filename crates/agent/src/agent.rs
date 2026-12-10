@@ -81,6 +81,14 @@ pub enum AgentEvent {
         steps: usize,
         usage: Usage,
     },
+    /// A request is about to go to the model. For accounting: if the stream ends before the
+    /// matching `ModelReply`, this estimate is all that is known about what was sent.
+    ModelCall { prompt_estimate: u32 },
+    /// The model finished that request. `usage` is what the provider reported, if it did.
+    ModelReply {
+        usage: Option<Usage>,
+        completion_estimate: u32,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -151,6 +159,7 @@ impl Agent {
                     max_tokens: config.max_output_tokens,
                     temperature: config.temperature,
                 };
+                yield AgentEvent::ModelCall { prompt_estimate: estimate_request(&request) };
                 let mut events = match timeout_at(deadline, timed("llm_connect", provider.stream(request))).await {
                     Ok(result) => result?,
                     Err(_) => { stop = StopReason::Timeout; break 'steps; }
@@ -182,6 +191,10 @@ impl Agent {
                     }
                 }
                 drop(events);
+                yield AgentEvent::ModelReply {
+                    usage: step_usage,
+                    completion_estimate: estimate_tokens(&step_text) as u32,
+                };
 
                 let completion = step_usage
                     .map(|u| u.completion_tokens)
@@ -241,6 +254,32 @@ impl Agent {
         };
         Box::pin(stream)
     }
+}
+
+/// The prompt size of a request, with the same estimator as the context budget.
+fn estimate_request(request: &ChatRequest) -> u32 {
+    let messages: usize = request
+        .messages
+        .iter()
+        .map(|m| {
+            let calls: usize = m
+                .tool_calls
+                .iter()
+                .map(|c| estimate_tokens(&c.name) + estimate_tokens(&c.arguments.to_string()))
+                .sum();
+            estimate_tokens(&m.content) + calls
+        })
+        .sum();
+    let tools: usize = request
+        .tools
+        .iter()
+        .map(|t| {
+            estimate_tokens(&t.name)
+                + estimate_tokens(&t.description)
+                + estimate_tokens(&t.parameters.to_string())
+        })
+        .sum();
+    u32::try_from(messages + tools).unwrap_or(u32::MAX)
 }
 
 fn initial_prompt(block: &str, question: &str) -> String {
