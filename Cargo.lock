@@ -3454,7 +3454,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rag-agent"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-stream",
  "futures",
@@ -3472,7 +3472,7 @@ dependencies = [
 
 [[package]]
 name = "rag-api"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "axum",
  "blake3",
@@ -3494,7 +3494,7 @@ dependencies = [
 
 [[package]]
 name = "rag-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "figment",
  "futures",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "rag-embed"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
  "fastembed",
@@ -3526,7 +3526,7 @@ dependencies = [
 
 [[package]]
 name = "rag-eval"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rag-core",
  "rag-retrieval",
@@ -3539,7 +3539,7 @@ dependencies = [
 
 [[package]]
 name = "rag-graph"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures",
  "neo4rs",
@@ -3556,7 +3556,7 @@ dependencies = [
 
 [[package]]
 name = "rag-ingest"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
  "pdf-extract",
@@ -3578,7 +3578,7 @@ dependencies = [
 
 [[package]]
 name = "rag-llm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "async-stream",
  "axum",
@@ -3594,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "rag-retrieval"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "futures",
  "qdrant-client",
@@ -3610,7 +3610,7 @@ dependencies = [
 
 [[package]]
 name = "rag-rs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "axum",

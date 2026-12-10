@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-10
+
 - The revoke-then-ask check (in `eval` and `smoke`) now covers `hybrid+graph`, with a stand-in
   graph built before the change and never rebuilt, so a stale graph must not leak. It needs no
   Neo4j or model; the Neo4j query filter itself is not part of it.
+- The CI mutation summary showed unit tests as passing when it had not run them; it now says
+  "not run".
 - Metrics: requests that never finish (client gone, broken stream, time limit) now count their
   tokens and cost as estimates, and a 503 for a busy server counts in `rag_busy_rejected_total`.
   `rag_llm_tokens_total` and `rag_llm_cost_microusd_total` gained a `source` label (`provider` or

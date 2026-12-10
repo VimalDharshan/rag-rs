@@ -25,7 +25,8 @@ for s in none $switches; do
   fi
   failed=$(sed -n '/^failures:$/,/^test result/p' /tmp/tests.$$ | grep -E '^    [a-z_:0-9]+$' | sed -E 's/^ +//' | sort -u | paste -sd, -)
   v() { if [ "$1" -eq 0 ]; then echo "passes"; else echo "FAILS"; fi; }
-  echo "| $s | $(v $smoke) (${smoke_secs} s) | $(v $tests) | ${failed:-none} |" >> "$out"
+  if [ -n "${SMOKE_ONLY:-}" ]; then unit="not run"; failed="not run"; else unit=$(v $tests); fi
+  echo "| $s | $(v $smoke) (${smoke_secs} s) | $unit | ${failed:-none} |" >> "$out"
   grep -E "^FAIL " /tmp/smoke.$$ | sed "s/^/  [$s] /"
 done
 rm -f /tmp/smoke.$$ /tmp/tests.$$
