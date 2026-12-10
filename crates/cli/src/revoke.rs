@@ -3,19 +3,53 @@
 //! embedding was needed. Uses its own scratch index and Qdrant collection.
 
 use anyhow::{Context, Result, bail};
+use futures::future::BoxFuture;
 use rag_core::Settings;
-use rag_core::{Principal, Query};
+use rag_core::{Hit, Principal, Query};
 use rag_embed::{EmbedError, Embedder, Tokenizer};
 use rag_eval::revoke::{RevokeCheck, RevokeRow};
 use rag_ingest::{IngestOptions, Ingestor, Manifest};
 use rag_retrieval::{
-    Mode, QdrantStore, Retriever, RetrieverConfig, TantivySearcher, TantivyWriter, VectorWriter,
+    GraphSearch, Mode, QdrantStore, Retriever, RetrieverConfig, StoreError, TantivySearcher,
+    TantivyWriter, VectorWriter,
 };
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const SECRET: &str = "finance-notes.md";
+const MODES: [Mode; 4] = [Mode::Vector, Mode::Bm25, Mode::Hybrid, Mode::HybridGraph];
+
+/// A stand-in for a knowledge graph that was built before the change and never rebuilt: it holds
+/// the secret document's chunks with the groups of that moment, and filters by those. No Neo4j and
+/// no model extraction; what is under test is that the retriever does not believe it.
+struct StaleGraph {
+    groups: Vec<String>,
+    hits: Vec<Hit>,
+}
+
+impl StaleGraph {
+    fn matching(&self, groups: &[String]) -> Vec<Hit> {
+        if groups.iter().any(|g| self.groups.contains(g)) {
+            self.hits.clone()
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+impl GraphSearch for StaleGraph {
+    fn search<'a>(
+        &'a self,
+        _query: &'a str,
+        groups: &'a [String],
+        limit: usize,
+    ) -> BoxFuture<'a, Result<Vec<Hit>, StoreError>> {
+        let mut hits = self.matching(groups);
+        hits.truncate(limit);
+        Box::pin(async move { Ok(hits) })
+    }
+}
 const QUESTION: &str = "zebra quartz ledger confidential salary bands";
 
 /// Counts calls to the wrapped model.
@@ -80,13 +114,14 @@ fn retriever(
     embedder: &Arc<dyn Embedder>,
     vector: QdrantStore,
     index: &Path,
+    graph: Option<Arc<dyn GraphSearch>>,
 ) -> Result<Retriever<QdrantStore, TantivySearcher>> {
     Ok(Retriever {
         embedder: Arc::clone(embedder),
         vector,
         keyword: Arc::new(TantivySearcher::open(index)?),
         reranker: None,
-        graph: None,
+        graph,
         config: RetrieverConfig::default(),
     })
 }
@@ -147,9 +182,24 @@ async fn run(
         if first.added != 2 {
             bail!("expected two documents to be added, got {}", first.added);
         }
-        let before = retriever(&embedder, store()?, &index)?;
+        // The graph is "built" now, from what the keyword index holds for the group with access.
+        let built = retriever(&embedder, store()?, &index, None)?;
+        let query = Query {
+            text: QUESTION.to_owned(),
+            top_k: 10,
+            principal: principal("hr"),
+        };
+        let mut hits = Box::pin(built.search(&query, Mode::Bm25)).await?;
+        hits.retain(|h| h.source == SECRET);
+        let graph = Arc::new(StaleGraph {
+            groups: vec!["hr".to_owned()],
+            hits,
+        });
+        let shared: Arc<dyn GraphSearch> = graph.clone();
+
+        let before = retriever(&embedder, store()?, &index, Some(Arc::clone(&shared)))?;
         let mut rows = Vec::new();
-        for mode in [Mode::Vector, Mode::Bm25, Mode::Hybrid] {
+        for mode in MODES {
             rows.push(RevokeRow {
                 mode: mode.name().to_owned(),
                 granted_before: seen_by(&before, "hr", mode).await? > 0,
@@ -159,16 +209,13 @@ async fn run(
             });
         }
 
-        // The change: edit the groups in the file and ingest again.
+        // The change: ingest again with other default groups. The graph is not rebuilt.
         let calls_before = calls.load(Ordering::SeqCst);
         let second = Box::pin(ingest(chunker()?, "finance")).await?;
         let embed_calls = calls.load(Ordering::SeqCst) - calls_before;
 
-        let after = retriever(&embedder, store()?, &index)?;
-        for (row, mode) in rows
-            .iter_mut()
-            .zip([Mode::Vector, Mode::Bm25, Mode::Hybrid])
-        {
+        let after = retriever(&embedder, store()?, &index, Some(shared))?;
+        for (row, mode) in rows.iter_mut().zip(MODES) {
             row.leaked_after = seen_by(&after, "hr", mode).await?;
             row.new_group_sees_after = seen_by(&after, "finance", mode).await? > 0;
         }
@@ -178,6 +225,7 @@ async fn run(
             reindexed: second.updated + second.added,
             embeddings_computed: second.embeddings_computed,
             embed_calls,
+            stale_graph_chunks: graph.matching(&["hr".to_owned()]).len(),
         })
     }
     .await;

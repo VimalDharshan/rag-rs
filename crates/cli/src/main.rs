@@ -657,7 +657,11 @@ async fn smoke_cmd(settings: &Settings, golden: &Path) -> Result<()> {
     let (retriever, _) = build_retriever(settings, false).await?;
     let revoke = Box::pin(revoke::check(settings, Arc::clone(&retriever.embedder)))
         .await
-        .map(|c| c.failures())
+        .map(|c| {
+            let modes: Vec<&str> = c.rows.iter().map(|r| r.mode.as_str()).collect();
+            println!("revoke-then-ask modes: {}", modes.join(", "));
+            c.failures()
+        })
         .unwrap_or_else(|e| vec![format!("revoke check could not run: {e:#}")]);
     let failures = Box::pin(smoke::run(golden, &retriever, revoke)).await?;
     if failures.is_empty() {

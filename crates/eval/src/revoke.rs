@@ -26,6 +26,9 @@ pub struct RevokeCheck {
     pub embeddings_computed: usize,
     /// Calls to the embedding model during that ingest, counted at the model itself.
     pub embed_calls: usize,
+    /// Chunks of the document that the stand-in graph, built before the change and never
+    /// rebuilt, still offers to the group that lost access. Zero would make the graph row vacuous.
+    pub stale_graph_chunks: usize,
 }
 
 impl RevokeCheck {
@@ -57,6 +60,12 @@ impl RevokeCheck {
                     r.mode
                 ));
             }
+        }
+        if self.stale_graph_chunks == 0 {
+            out.push(
+                "revoke check: the stale graph offers nothing, so graph mode was not tested"
+                    .to_owned(),
+            );
         }
         if self.acl_only_updates != 1 || self.reindexed != 0 {
             out.push(format!(
@@ -96,6 +105,12 @@ impl RevokeCheck {
              re-index; {} text(s) were embedded and the embedding model was called {} time(s).\n",
             self.acl_only_updates, self.reindexed, self.embeddings_computed, self.embed_calls
         ));
+        s.push_str(&format!(
+            "\nIn the `hybrid+graph` row the graph is a stand-in built before the change and never \
+             rebuilt (no Neo4j, no model extraction). It still offers {} chunk(s) of the document \
+             to `hr`; the retriever's check against the keyword index has to drop them.\n",
+            self.stale_graph_chunks
+        ));
         s
     }
 }
@@ -121,6 +136,7 @@ mod tests {
             reindexed: 0,
             embeddings_computed: 0,
             embed_calls: 0,
+            stale_graph_chunks: 1,
         }
     }
 

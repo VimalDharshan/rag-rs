@@ -281,7 +281,9 @@ docs/              architecture diagram, usage details, demo transcript, ADRs
   short), and could repeat part of a request.
 - The graph keeps its own copy of chunks, so `hybrid+graph` checks every graph result against
   the keyword index: removed or no-longer-permitted chunks are dropped, and current text is used.
-  New content appears in graph results only after `graph build`.
+  New content appears in graph results only after `graph build`. The revoke-then-ask check in
+  `eval` and `smoke` covers this with a stand-in graph that is never rebuilt after the groups
+  change; it does not run Neo4j, so the graph's own query filter is not part of that check.
 - There is no relational database: the manifest is a JSON file and API keys live in a JSON file.
   A real deployment with many writers would want a database for both.
 
