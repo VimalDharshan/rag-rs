@@ -308,6 +308,10 @@ though a provider might still bill it. Sum over `source` only if you want both t
   corpus; answer quality and safety were checked on under a hundred live answers from one model.
 - **Partly tested.** The hosted backend ran live on one model (Gemini); Ollama was only tested
   against a mock. The graph did not help.
+- **One server.** The keyword index is on the server's own disk. A second server with its own copy
+  would keep old permissions until ingest ran there too, so keyword search could return a document
+  after access was revoked. Rate limits are also counted per process. Running several servers is not
+  supported or tested.
 - **Not production security.** API keys only (no SSO, no failed-login throttling), no built-in TLS; prompt injection is
   mitigated, not solved.
 - **Narrow scope.** Markdown, text and simple PDF (no OCR; real PDFs lose tables, and hidden text can be indexed), English BM25, no conversation memory, one ingest at a

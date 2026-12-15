@@ -32,7 +32,9 @@ chunk never appearing in sources or citations even when the model cites its numb
 (`rag-rs safety`) run against a live model.
 
 ## Limits
-- No JWT, no key expiry or rotation workflow, no TLS, no OpenTelemetry export.
+- No JWT and no built-in TLS. Key expiry, key rotation and optional OpenTelemetry export were added
+  in 0.2.0.
 - Failed logins are not rate limited, so key guessing is only bounded by their length.
 - Cost is tokens times prices you configure; the server does not know current provider prices.
-- The rate limiter is in memory and per process.
+- The rate limiter and the concurrency cap are in memory and per process, so two servers would allow
+  twice as much.
