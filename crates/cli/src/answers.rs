@@ -268,6 +268,7 @@ async fn pass(
         let mut current = 0;
         let mut reached: Vec<Vec<Ref>> = vec![Vec::new()];
         let _ = seen.take_searches();
+        let started = std::time::Instant::now();
         let mut stream = agent.run(q.question.clone(), principal);
         while let Some(item) = stream.next().await {
             match item {
@@ -328,6 +329,7 @@ async fn pass(
                 reached_model: reached.get(i).cloned().unwrap_or_default(),
             })
             .collect();
+        trace.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         trace.answer = answer.clone();
         r.trace = trace;
         // Passage n is the text behind source number n.

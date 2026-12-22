@@ -49,6 +49,9 @@ pub struct Trace {
     pub steps: usize,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
+    /// Wall-clock time from the question to the end of the answer stream, in milliseconds.
+    #[serde(default)]
+    pub elapsed_ms: u64,
     pub searches: Vec<SearchTrace>,
     /// The sources the answer cites.
     pub cited: Vec<Ref>,
