@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The system prompt now tells the model to search again with a better query before saying it could
+  not find something. Over 20 questions, 10 runs each, on `gemini-3.5-flash-lite`: answers citing an
+  expected document went from 180 to 198 of 200, mean prompt tokens from 1825 to 2430. Only two
+  questions changed, so the gain is not statistically significant; the token cost is
+  (`eval/runs10_prompt_fix/comparison.md`). The safety cases were not re-run with the new prompt.
+- The agent no longer returns an empty answer on its last step: it is told to answer from what it
+  has, and a fixed "could not find" line is used if the model still writes nothing.
+- Answer traces record `elapsed_ms`.
+
 ## 0.3.1 - 2026-12-10
 
 - The revoke-then-ask check (in `eval` and `smoke`) now covers `hybrid+graph`, with a stand-in
