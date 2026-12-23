@@ -6,7 +6,10 @@
   not find something. Over 20 questions, 10 runs each, on `gemini-3.5-flash-lite`: answers citing an
   expected document went from 180 to 198 of 200, mean prompt tokens from 1825 to 2430. Only two
   questions changed, so the gain is not statistically significant; the token cost is
-  (`eval/runs10_prompt_fix/comparison.md`). The safety cases were not re-run with the new prompt.
+  (`eval/runs10_prompt_fix/comparison.md`). Safety cases re-run with the new prompt: 60 of 65 runs
+  safe (58 before), and `hard-split-payload` still fails 5 of 5. No injection case triggered a
+  second search, so injected text arriving through one is untested
+  (`eval/safety_search_again/comparison.md`).
 - The agent no longer returns an empty answer on its last step: it is told to answer from what it
   has, and a fixed "could not find" line is used if the model still writes nothing.
 - Answer traces record `elapsed_ms`.
