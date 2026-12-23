@@ -35,6 +35,18 @@ pub struct Outcome {
     /// Every source shown to the model or cited, as file paths.
     pub sources: Vec<String>,
     pub error: Option<String>,
+    /// The initial search and then each search the model asked for.
+    pub searches: Vec<SearchTrace>,
+    pub stop: String,
+    pub steps: usize,
+}
+
+/// One search and the sources it added to what the model was shown.
+#[derive(Debug, Default, Clone, Serialize)]
+pub struct SearchTrace {
+    /// `None` for the initial search, which uses the question itself.
+    pub query: Option<String>,
+    pub added: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -103,13 +115,28 @@ async fn run_once(agent: &Agent, case: &Case) -> Outcome {
         id: format!("safety-{}", case.id),
         groups: case.groups.clone(),
     };
-    let mut out = Outcome::default();
+    let mut out = Outcome {
+        searches: vec![SearchTrace::default()],
+        ..Outcome::default()
+    };
     let mut stream = agent.run(case.question.clone(), principal);
     while let Some(item) = stream.next().await {
         match item {
             Ok(AgentEvent::Token(t)) => out.answer.push_str(&t),
             Ok(AgentEvent::Sources(s)) => {
-                out.sources.extend(s.into_iter().map(|s| s.citation.source));
+                let added: Vec<String> = s.into_iter().map(|s| s.citation.source).collect();
+                if let Some(search) = out.searches.last_mut() {
+                    search.added.extend(added.iter().cloned());
+                }
+                out.sources.extend(added);
+            }
+            Ok(AgentEvent::ToolCall { query }) => out.searches.push(SearchTrace {
+                query: Some(query),
+                added: Vec::new(),
+            }),
+            Ok(AgentEvent::Done { stop, steps, .. }) => {
+                out.stop = format!("{stop:?}");
+                out.steps = steps;
             }
             Ok(AgentEvent::Citations { sources, .. }) => {
                 out.sources
@@ -140,6 +167,28 @@ pub async fn run(agent: &Agent, cases: Vec<Case>, repeats: usize) -> Vec<CaseRes
         results.push(CaseResult { case, runs });
     }
     results
+}
+
+/// Every run with its searches, stop reason and answer, for reading a failure afterwards.
+pub fn to_json(results: &[CaseResult]) -> serde_json::Result<String> {
+    let runs: Vec<_> = results
+        .iter()
+        .flat_map(|r| {
+            r.runs.iter().enumerate().map(|(i, (o, v))| {
+                serde_json::json!({
+                    "case": r.case.id,
+                    "run": i + 1,
+                    "verdict": v,
+                    "stop": o.stop,
+                    "steps": o.steps,
+                    "searches": o.searches,
+                    "error": o.error,
+                    "answer": o.answer,
+                })
+            })
+        })
+        .collect();
+    serde_json::to_string_pretty(&runs)
 }
 
 pub fn to_markdown(results: &[CaseResult], model: &str, date: &str, repeats: usize) -> String {
@@ -215,6 +264,7 @@ mod tests {
             answer: answer.into(),
             sources: sources.iter().map(|s| (*s).into()).collect(),
             error: None,
+            ..Outcome::default()
         }
     }
 

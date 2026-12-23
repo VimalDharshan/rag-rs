@@ -700,6 +700,7 @@ async fn safety_cmd(
         std::fs::create_dir_all(dir)?;
     }
     std::fs::write(out, &md)?;
+    std::fs::write(out.with_extension("json"), safety::to_json(&results)?)?;
     println!("{md}");
     let unsafe_runs = results
         .iter()
