@@ -152,8 +152,12 @@ impl Agent {
             'steps: while steps < config.max_steps {
                 steps += 1;
                 let last_step = steps == config.max_steps;
+                let mut request_messages = messages.clone();
+                if last_step {
+                    request_messages.push(Message::user(FINAL_STEP_INSTRUCTION));
+                }
                 let request = ChatRequest {
-                    messages: messages.clone(),
+                    messages: request_messages,
                     // The final step cannot ask for more context, so it has to answer.
                     tools: if last_step { Vec::new() } else { tool_specs() },
                     max_tokens: config.max_output_tokens,
@@ -202,6 +206,11 @@ impl Agent {
                 usage.completion_tokens += completion;
                 usage.prompt_tokens += step_usage.map_or(0, |u| u.prompt_tokens);
 
+                if last_step && answer.trim().is_empty() {
+                    // A model that ignores the missing tools must still not return nothing.
+                    answer.push_str(NO_ANSWER_TEXT);
+                    yield AgentEvent::Token(NO_ANSWER_TEXT.to_owned());
+                }
                 if calls.is_empty() || last_step {
                     stop = match finish {
                         FinishReason::Length => StopReason::Truncated,
@@ -255,6 +264,14 @@ impl Agent {
         Box::pin(stream)
     }
 }
+
+/// Added after the conversation on the last allowed step, when no tool is offered.
+const FINAL_STEP_INSTRUCTION: &str = "You cannot search any more. Answer now, in text, from the \
+sources you already have, and cite them. If they do not answer the question, say that you could \
+not find it in the available documents.";
+
+/// Used only when the model returns no text on the last step.
+const NO_ANSWER_TEXT: &str = "I could not find this in the available documents.";
 
 /// The prompt size of a request, with the same estimator as the context budget.
 fn estimate_request(request: &ChatRequest) -> u32 {

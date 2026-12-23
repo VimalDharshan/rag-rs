@@ -300,6 +300,43 @@ async fn step_limit_withholds_tools_on_the_last_step() {
 }
 
 #[tokio::test]
+async fn a_model_that_keeps_searching_still_gives_a_non_empty_answer() {
+    let search = FakeSearch::new(vec![("q", vec![hit("a.md", "alpha")])]);
+    let call = |id: &str| {
+        vec![
+            tool(id, "search_documents", json!({"query": "x"})),
+            done(FinishReason::ToolCalls, 3),
+        ]
+    };
+    // Asks for a search on every step, including the last one with no tools offered.
+    let model = Script::new(vec![call("1"), call("2"), call("3")]);
+    let agent = Agent::new(model.clone(), search, AgentConfig::default());
+    let events = ok(run(&agent, "q").await);
+    let answer: String = events
+        .iter()
+        .filter_map(|e| match e {
+            AgentEvent::Token(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(!answer.trim().is_empty(), "the answer must never be empty");
+    assert!(answer.contains("could not find"));
+    let reqs = model.requests.lock().unwrap();
+    let last = reqs.last().unwrap();
+    assert!(last.tools.is_empty());
+    let final_msg = last.messages.last().unwrap();
+    assert!(matches!(final_msg.role, Role::User));
+    assert!(final_msg.content.contains("Answer now"));
+    assert!(matches!(
+        events.last().unwrap(),
+        AgentEvent::Done {
+            stop: StopReason::MaxSteps,
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
 async fn invalid_and_unknown_tool_calls_are_reported_to_the_model_not_run() {
     let search = FakeSearch::new(vec![("q", vec![hit("a.md", "alpha")])]);
     let model = Script::new(vec![
